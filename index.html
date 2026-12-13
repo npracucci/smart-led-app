@@ -368,22 +368,22 @@ input[type=number]{min-height:42px;width:96px;border:1.5px solid var(--line);bor
               <div class="field"><div class="lab"><span>Ciclo</span><span class="val" id="vPer">6 s</span></div><input type="range" id="per" min="1" max="30" value="6" aria-label="Durata del ciclo"></div>
             </div>
             <div class="field"><div class="lab"><span>Modalità animazione</span></div>
-              <div class="seg" id="whereSeg"><button type="button" data-v="ctl" aria-pressed="true">Sul controller</button><button type="button" data-v="live" aria-pressed="false">Live dal telefono</button></div>
+              <div class="seg" id="whereSeg"><button type="button" data-v="live" aria-pressed="true">Loop Fluido (Live)</button><button type="button" data-v="ctl" aria-pressed="false">Salva su striscia (1 s)</button></div>
             </div>
-            <div id="ctlOpts">
+            <div id="ctlOpts" hidden>
               <div class="field"><div class="lab"><span>Cambio scena ogni</span><span class="val" id="vStep">1 s</span></div><input type="range" id="step" min="1" max="10" value="1" aria-label="Secondi tra un cambio di scena e il successivo"></div>
-              <p class="hint">Salva le scene sulla striscia (a scatti di 1 s, resta attiva anche ad app chiusa).</p>
+              <p class="hint">Salva le scene sulla striscia (a scatti minimi di 1 s, gira anche ad app chiusa).</p>
             </div>
-            <div id="liveOpts" hidden>
-              <div class="field"><div class="lab"><span>Invio pacchetti</span></div>
-                <div class="seg" id="fastSeg"><button type="button" data-v="0" aria-pressed="true">Con conferme</button><button type="button" data-v="1" aria-pressed="false">Veloce</button></div>
+            <div id="liveOpts">
+              <div class="field"><div class="lab"><span>Motore invio</span></div>
+                <div class="seg" id="fastSeg"><button type="button" data-v="0" aria-pressed="true">Smart (Delta + ACK)</button><button type="button" data-v="1" aria-pressed="false">Turbo (senza ACK chunk)</button></div>
               </div>
-              <p class="hint">Streaming fluido via Bluetooth finché l'app resta aperta e visibile.</p>
+              <p class="hint">Aggiorna solo i LED che cambiano in finestra ACK (zero spegnimenti) e comprime gli arcobaleni per massima fluidità.</p>
             </div>
           </div>
           <input type="hidden" id="cbri" value="60"><input type="hidden" id="around" value="0">
           <input type="hidden" id="ca" value="#ff0000"><input type="hidden" id="cb" value="#00ff40">
-          <input type="hidden" id="fast" value="0"><input type="hidden" id="where" value="ctl">
+          <input type="hidden" id="fast" value="0"><input type="hidden" id="chMode" value="live">
         </div>
 
         <!-- Subpanel: Testo & Pixel 8x8 (Only shown when selected!) -->
@@ -798,7 +798,7 @@ function setPower(on){power=on;store.set('power',on);$('bPower').setAttribute('a
 $('bPower').onclick=()=>{buzz(15);const on=!power;if(!on)stopAnim();q(()=>send(P.turn(on),'TURN '+(on?'on':'off')));setPower(on);toast(on?'Striscia accesa':'Striscia spenta')};
 
 /* ---------- Controlli riutilizzabili ---------- */
-const IDS=['c1','c2','bri','style','spd','dir','fxbri','fxspd','fxdir','pc','pl','pm','ps','tool','cnt','slot','thr','ca','cb','ang','bands','per','cbri','fast','where','step','txt','scroll','bgoff','pix','around','scanMode','opt3d'];
+const IDS=['c1','c2','bri','style','spd','dir','fxbri','fxspd','fxdir','pc','pl','pm','ps','tool','cnt','slot','thr','ca','cb','ang','bands','per','cbri','fast','chMode','step','txt','scroll','bgoff','pix','around','scanMode','opt3d'];
 for(const id of IDS){const v=store.get(id,null);if(v!==null&&$(id))$(id).value=v}
 const remember=()=>{for(const id of IDS)store.set(id,$(id).value)};
 const set=(id,v)=>{$(id).value=v;$(id).dispatchEvent(new Event('input'))};
@@ -971,7 +971,7 @@ const BLACK='k',WHITE=[255,255,255],K=[0,0,0];
 const optsFor=d=>{const o=opts();if(d&&d.len)o.per=d.len(o)*o.step;return o};
 const cycN=o=>Math.max(2,Math.min(255,Math.round(o.per/(+$('step').value||1))));
 let cycT0=0,cycTimer=0,cycPending=false;
-const savedMode=()=>$('where').value==='ctl'&&cur&&cur.anim&&!anim;
+const savedMode=()=>$('chMode').value==='ctl'&&cur&&cur.anim&&!anim;
 let sent=[],anim=null,looping=false,quietAcks=false,bulkState=0,bulkFail=0,bigBulk=true,cur=null,rr=0,stats={leds:0,t:0},raf=0;
 let map=null,sideImgs={},sel=-1,mapping=false,abortMap=false,stream=null,G=null,wl=null;
 let activeSide='f',scanView='3d',ghostOn=true,scanPrevAnim=false,scanRaf=0;
@@ -1649,7 +1649,7 @@ const DS=[
   {n:'Immagine',anim:1,pixOnly:1,len:o=>scrollCtx('i',o).len,f:scrollF('i')},
   {n:'Neve che cade',anim:1,f:(p,t,o)=>{const c=Math.floor(p.u*o.n*1.5),y=1-fr(hash(c+.37)+t/o.per);return Math.abs(p.v-y)<.08||Math.abs(p.v-y+1)<.08?o.A:o.B}},
   {n:'Ghirlanda a spirale',anim:1,f:(p,t,o)=>fr(p.v*o.n/2+p.u*.8-t/o.per)<.35?o.A:o.B},
-  {n:'Stella sulla punta',anim:1,f:(p,t,o)=>p.v>.86?(fr(t/o.per*2)<.5?o.A:WHITE):(hash(p.id*1.7+Math.floor(t/o.per*o.n))<.12?WHITE:o.B)},
+  {n:'Stella sulla punta',anim:1,f:(p,t,o)=>p.v>.86?(fr(t/o.per*2)<.5?o.A:WHITE):(hash(p.id*1.7+Math.floor(t/o.per*o.n))<.12?{c:WHITE,m:1}:o.B)},
   {n:'Luci di Natale',anim:1,f:(p,t,o)=>XMAS[(Math.floor(hash(p.id+.7)*5)+Math.floor(t/o.per*o.n))%5]},
   {n:'Faro che gira',anim:1,f:(p,t,o)=>fr(p.th-t/o.per)<1/o.n?o.A:o.B},
   {n:'Spirale attorno',anim:1,f:(p,t,o)=>fr(p.th+p.h*o.n/2-t/o.per)<.4?o.A:o.B},
@@ -1668,58 +1668,101 @@ function frame(d,t,o){return geom().pts.map(p=>{const v=d.f(p,t,o);return v.c?v:
 const kOf=(v,o)=>(v.c[0]|v.c[1]|v.c[2])?v.c.join(',')+','+v.m+','+o.bri:BLACK;
 function stopAnim(){const was=!!anim;anim=null;if(was||cur){cur=null;markDs();kickPrev()}if(!mapping)keepAwake(false);quietAcks=mapping}
 function startDesign(d){
-  if(d.anim&&$('where').value==='ctl')return startSaved(d);
-  buzz();cur=d;mode='choreo';store.set('mode','choreo');markFx();sent=[];drawing=false;anim={d,t0:performance.now()};
+  if(d.anim&&$('chMode').value==='ctl')return startSaved(d);
+  buzz();const keepDraw=drawing&&sent.length===cells.length;
+  cur=d;mode='choreo';store.set('mode','choreo');markFx();
+  if(!keepDraw){sent=[];drawing=false}
+  anim={d,t0:performance.now()};
   markDs();syncQuickBri();kickPrev();if(!power)setPower(true);if(d.anim)keepAwake(true);if(!looping)loop();
 }
-async function doodOne(i,v,o){const ack=waitAck(t=>t.startsWith('DOODOK'),90);await send(P.dood(i,v.m,v.m===2?100:60,v.c,o.bri),'',true);
+async function doodOne(i,v,o){const ack=waitAck(t=>t.startsWith('DOODOK'),160);await send(P.dood(i,v.m,v.m===2?100:60,v.c,o.bri),'',true);
   if(!await ack&&acks)return;sent[i]=kOf(v,o);cells[i]=v.c;paintCell(i);stats.leds++}
-function toRuns(tg,o){const runs=[];for(const v of tg){const lit=v.c[0]|v.c[1]|v.c[2],c=v.c.map(x=>Math.round(x*o.bri/100)),m=lit?v.m:2,k=c.join(',')+','+m,L=runs[runs.length-1];
+async function doodBatch(idxs,tg,o,a){
+  const inflight=[];
+  for(const i of idxs){
+    if(anim!==a)break;
+    const v=tg[i];
+    if(acks)inflight.push(waitAck(t=>t.startsWith('DOODOK'),220));
+    await send(P.dood(i,v.m,v.m===2?100:60,v.c,o.bri),'',true);
+    sent[i]=kOf(v,o);cells[i]=v.c;paintCell(i);stats.leds++;
+    if(inflight.length>=3)await inflight.shift();
+    if(!acks)await sleep(16);
+  }
+  while(inflight.length)await inflight.shift();
+}
+async function initDrawBase(tg,o){
+  const counts=new Map();let best=tg[0],bestC=0;
+  for(const v of tg){const k=kOf(v,o),c=(counts.get(k)||0)+1;counts.set(k,c);if(c>bestC){bestC=c;best=v}}
+  await enterDraw();
+  await send(P.fill(tg.length,best.m,best.m===2?100:60,best.c,o.bri),'',true);
+  const bk=kOf(best,o);
+  tg.forEach((v,i)=>{if(kOf(v,o)===bk){sent[i]=bk;cells[i]=best.c;paintCell(i)}else sent[i]=null});
+  await sleep(35);
+}
+function toRuns(tg,o,qStep=0){const runs=[];for(const v of tg){const lit=v.c[0]|v.c[1]|v.c[2];
+  const c=v.c.map(x=>{const s=Math.round(x*o.bri/100);if(!qStep||s===0)return s;return Math.min(255,Math.round(s/qStep)*qStep)});
+  const m=lit?v.m:2,k=c.join(',')+','+m,L=runs[runs.length-1];
   if(L&&L.k===k&&L.n<65535)L.n++;else runs.push({k,n:1,b:[...c,m,m===2?100:60]})}return runs}
+function toRunsQuantized(tg,o,maxRuns=42){
+  let runs=toRuns(tg,o,0);if(runs.length<=maxRuns)return runs;
+  for(const qStep of [16,24,32,48]){runs=toRuns(tg,o,qStep);if(runs.length<=maxRuns)return runs}
+  return runs;
+}
 let dtAck=null,dtMiss=0;
 async function showFrame(cy){const isAck=t=>/^(DTART|ERROR)/.test(t);
-  for(let k=0;k<2;k++){const w=dtAck===false?null:waitAck(isAck,400);
-    await send(named('DTARTCY',[cy]),'DTARTCY '+cy,cy===1);if(!w){await sleep(80);return}
+  for(let k=0;k<2;k++){const w=dtAck===false?null:waitAck(isAck,300);
+    await send(named('DTARTCY',[cy]),'DTARTCY '+cy,cy===1);if(!w){await sleep(45);return}
     const r=await w;
     if(r){if(dtAck===null)log('Il controller risponde a DTARTCY: '+r);dtAck=true;dtMiss=0;await sleep(30);return}
-    if(dtAck===null){if(++dtMiss>=3){dtAck=false;log('Il controller non risponde a DTARTCY: uso pausa fissa.')}await sleep(80);return}
+    if(dtAck===null){if(++dtMiss>=3){dtAck=false;log('Il controller non risponde a DTARTCY: uso pausa fissa 45 ms.')}await sleep(45);return}
     log(k?'DTARTCY ancora senza risposta.':'DTARTCY senza risposta: rimando.','err')}
-  await sleep(80)}
+  await sleep(45)}
 async function bulk(tg,o,runs,cy=1,fast=false){if(!cCol)return false;const per=bigBulk?14:2,frames=[];
   for(let s=0;s<runs.length;s+=per){const d=[];for(const r of runs.slice(s,s+per))d.push(r.n>>8,r.n&255,...r.b);const f=new Uint8Array(per*7+2);f[0]=d.length+1;f[1]=frames.length&255;f.set(d,2);frames.push(f)}
-  const t0=performance.now(),fail=why=>{log(`Fotogramma non inviato: ${why} (${frames.length} pezzi, ${runs.length} tratti)`,'err');if(++bulkFail>=2&&bulkState<1){bulkState=-1;log('Invio in blocco non accettato: passo a DOOD singolo.')}return false};
-  const ok=waitAck(t=>t.startsWith('DOOTOK'),900);await send(named('DOOT',[frames.length&255],4),'',true);if(!await ok)return fail('nessun DOOTOK');
-  for(const [j,f] of frames.entries()){const a=fast?null:waitAck(t=>/^(DOOTREOK|ERROR)/.test(t),900);
+  const t0=performance.now(),fail=why=>{log(`Fotogramma non inviato: ${why} (${frames.length} pezzi, ${runs.length} tratti)`,'err');if(++bulkFail>=2&&bulkState<1){bulkState=-1;log('Invio in blocco non accettato: passo a DOOD delta.')}return false};
+  const ok=waitAck(t=>t.startsWith('DOOTOK'),700);await send(named('DOOT',[frames.length&255],4),'',true);if(!await ok)return fail('nessun DOOTOK');
+  for(const [j,f] of frames.entries()){const a=fast?null:waitAck(t=>/^(DOOTREOK|ERROR)/.test(t),800);
     try{await wr(cCol,f)}catch(e){if(bigBulk){bigBulk=false;log('Frame 100 byte rifiutato: passo a frame ridotti.');return false}return fail(`scrittura pezzo ${j+1} rifiutata`)}
-    if(a){const r=await a;if(!r||r.startsWith('ERROR'))return fail(`pezzo ${j+1}: `+(r||'timeout'))}}
-  const dn=waitAck(t=>/^(DOOTCPOK|ERROR)/.test(t),1200);await send(named('DOOTCP'),'',true);const r=await dn;if(!r||!r.startsWith('DOOTCPOK'))return fail('DOOTCP '+(r||'timeout'));
+    if(a){const r=await a;if(!r||r.startsWith('ERROR'))return fail(`pezzo ${j+1}: `+(r||'timeout'))}
+    else if(frames.length>1)await sleep(12)}
+  const dn=waitAck(t=>/^(DOOTCPOK|ERROR)/.test(t),900);await send(named('DOOTCP'),'',true);const r=await dn;if(!r||!r.startsWith('DOOTCPOK'))return fail('DOOTCP '+(r||'timeout'));
   await showFrame(cy);if(bulkState!==1)log('Invio in blocco accettato.');bulkState=1;bulkFail=0;drawing=true;
   tg.forEach((v,i)=>{sent[i]=kOf(v,o);cells[i]=v.c;paintCell(i)});stats.leds+=tg.length;return true}
-async function streamStep(a,o,sp){const now=performance.now(),I=Math.max(60,sp.ft*1.15);
-  let show=sp.last?sp.last+I:0;if(show-sp.ft<now)show=now+sp.ft;else await sleep(show-sp.ft-now);
-  if(anim!==a)return;const tg=frame(a.d,(show-a.t0)/1000,o);
-  if(sent.length!==tg.length)sent=Array(tg.length).fill(null);
-  if(tg.every((v,i)=>kOf(v,o)===sent[i])){sp.last=show;return}
-  const s0=performance.now(),ok=await q(()=>bulk(tg,o,toRuns(tg,o),1,$('fast').value==='1')),d=performance.now()-s0;
-  if(ok){sp.ft=sp.ft*.7+d*.3;sp.last=show;sp.nf++}else{sp.errs++;sp.last=0;sent=Array(tg.length).fill(null);await sleep(150)}}
 async function loop(){looping=true;quietAcks=true;stats={leds:0,t:performance.now()};let lastUi=performance.now();
-  const sp={ft:300,last:0,nf:0,errs:0};
+  const sp={ft:180,nf:0,errs:0,mode:'—'};
   try{while(anim){const a=anim,o=optsFor(a.d);
     if(!cCmd){updateStageHud(a.d.n+' · anteprima offline');break}
-    if(a.d.anim&&bulkState>=0&&cCol){await streamStep(a,o,sp);
-      const now=performance.now();if(now-lastUi>1000&&anim===a){updateStageHud(`${a.d.n} · ${(sp.nf*1000/(now-lastUi)).toFixed(1)} fps`);lastUi=now;sp.nf=0}
-      continue}
     const t=(performance.now()-a.t0)/1000,tg=frame(a.d,a.d.anim?t:0,o),n=tg.length;
-    if(sent.length!==n)sent=Array(n).fill(null);
+    if(!drawing||sent.length!==n){await q(()=>initDrawBase(tg,o));continue}
     const ch=[];for(let i=0;i<n;i++)if(kOf(tg[i],o)!==sent[i])ch.push(i);
-    if(!ch.length){if(!a.d.anim){updateStageHud(a.d.n+' · inviata');anim=null;markDs();break}await sleep(30);continue}
-    let used=false;
-    if(bulkState>=0&&ch.length>12){const runs=toRuns(tg,o);if(Math.ceil(runs.length/(bigBulk?14:2))+4<ch.length*.8)used=await q(()=>bulk(tg,o,runs))}
-    if(!used){if(!drawing){await q(enterDraw);continue}
-      ch.sort((x,y)=>((x-rr+n)%n)-((y-rr+n)%n));const b=ch.slice(0,a.d.anim?10:24);rr=(b[b.length-1]+1)%n;
-      await q(async()=>{for(const i of b){if(anim!==a)break;await doodOne(i,tg[i],o)}})}
-    const now=performance.now();if(now-lastUi>500){lastUi=now;const sec=Math.max(.5,(now-stats.t)/1000);updateStageHud(`${a.d.n} · ${Math.round(stats.leds/sec)} LED/s`)}}}
-  finally{looping=false;quietAcks=mapping;if(!anim&&!mapping)keepAwake(false)}}
+    if(!ch.length){
+      if(!a.d.anim){updateStageHud(a.d.n+' · inviata');anim=null;markDs();break}
+      await sleep(25);continue;
+    }
+    const useDelta=!cCol||bulkState<0||ch.length<=28||!a.d.anim&&ch.length<=36;
+    if(!useDelta){
+      const runs=toRunsQuantized(tg,o,42);
+      if(Math.ceil(runs.length/(bigBulk?14:2))*4<ch.length){
+        const s0=performance.now(),ok=await q(()=>bulk(tg,o,runs,1,$('fast').value==='1')),d=performance.now()-s0;
+        if(ok){sp.ft=sp.ft*.7+d*.3;sp.nf++;sp.mode='RLE '+runs.length+' tratti'}
+        else{sp.errs++;sent=Array(n).fill(null);await sleep(100)}
+      } else {
+        ch.sort((x,y)=>((x-rr+n)%n)-((y-rr+n)%n));const b=ch.slice(0,20);rr=(b[b.length-1]+1)%n;
+        await q(()=>doodBatch(b,tg,o,a));sp.nf++;sp.mode='Delta '+b.length+' LED';
+      }
+    } else {
+      ch.sort((x,y)=>((x-rr+n)%n)-((y-rr+n)%n));
+      const b=a.d.anim?ch.slice(0,24):ch;
+      if(b.length)rr=(b[b.length-1]+1)%n;
+      await q(()=>doodBatch(b,tg,o,a));sp.nf++;sp.mode='Delta '+b.length+' LED';
+    }
+    const now=performance.now();
+    if(now-lastUi>800&&anim===a){
+      const fps=(sp.nf*1000/(now-lastUi)).toFixed(1);
+      updateStageHud(`${a.d.n} · ${fps} fps (${sp.mode})`+(sp.errs?` · ${sp.errs} err`:''));
+      lastUi=now;sp.nf=0;
+    }
+  }}finally{looping=false;quietAcks=mapping;if(!anim&&!mapping)keepAwake(false)}}
 
 async function saveCycle(d,o,N,dur,tag){const pk=[],tr=[];
   for(let i=0;i<N;i++){const runs=toRuns(frame(d,i*o.per/N,o),o);tr.push(runs.length);
@@ -1774,7 +1817,7 @@ function evalStageColors(t){
   if(mode==='paint')return cells.map(c=>(c[0]|c[1]|c[2])?c:[24,27,34]);
   const d=cur||DS[19],o=optsFor(d);
   let te=d.anim?t:0;
-  if(d.anim&&!anim&&$('where').value==='ctl'){const N=cycN(o),k=Math.floor(t/(+$('step').value||1))%N;te=k*o.per/N}
+  if(d.anim&&!anim&&$('chMode').value==='ctl'){const N=cycN(o),k=Math.floor(t/(+$('step').value||1))%N;te=k*o.per/N}
   return frame(d,te,o).map(v=>v.c);
 }
 function drawPrev(){
@@ -1871,8 +1914,8 @@ $('ca').addEventListener('input',markPix);markPix();
 for(const id of ['slot','thr'])$(id).addEventListener('input',()=>{labels();remember();if(view==='scan')drawScanCanvas()});
 $('bStopCh').onclick=()=>{buzz();stopAnim()};
 seg($('fastSeg'),$('fast'),remember);
-const showWhere=()=>{const c=$('where').value==='ctl';$('ctlOpts').hidden=!c;$('liveOpts').hidden=c};
-seg($('whereSeg'),$('where'),()=>{remember();showWhere();const d=cur&&cur.anim?cur:null;if(d){stopAnim();startDesign(d)}});showWhere();
+const showWhere=()=>{const c=$('chMode').value==='ctl';$('ctlOpts').hidden=!c;$('liveOpts').hidden=c};
+seg($('whereSeg'),$('chMode'),()=>{remember();showWhere();const d=cur&&cur.anim?cur:null;if(d){stopAnim();startDesign(d)}});showWhere();
 
 /* ---------- Navigazione Principale (4 Tab) ---------- */
 let view=store.get('tab','lights');
