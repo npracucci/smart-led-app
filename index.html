@@ -734,6 +734,17 @@ async function doodOne(i,v,o){const ack=waitAck(t=>t.startsWith('DOODOK'),90);aw
   if(!await ack&&acks)return;/* senza conferma il LED resta da inviare: verrà ritentato */sent[i]=kOf(v,o);cells[i]=v.c;paintCell(i);stats.leds++}
 function toRuns(tg,o){const runs=[];for(const v of tg){const lit=v.c[0]|v.c[1]|v.c[2],c=v.c.map(x=>Math.round(x*o.bri/100)),m=lit?v.m:2,k=c.join(',')+','+m,L=runs[runs.length-1];
   if(L&&L.k===k&&L.n<65535)L.n++;else runs.push({k,n:1,b:[...c,m,m===2?100:60]})}return runs}
+/* DTARTCY mostra il fotogramma caricato. Se il controller risponde, l'app aspetta la risposta e,
+   se non arriva, lo rimanda una volta; se non risponde mai, lascia solo una pausa fissa. */
+let dtAck=null,dtMiss=0;
+async function showFrame(cy){const isAck=t=>/^(DTART|ERROR)/.test(t);
+  for(let k=0;k<2;k++){const w=dtAck===false?null:waitAck(isAck,400);
+    await send(named('DTARTCY',[cy]),'DTARTCY '+cy,cy===1);if(!w){await sleep(80);return}
+    const r=await w;
+    if(r){if(dtAck===null)log('Il controller risponde a DTARTCY: '+r);dtAck=true;dtMiss=0;await sleep(30);return}
+    if(dtAck===null){if(++dtMiss>=3){dtAck=false;log('Il controller non risponde a DTARTCY: uso una pausa fissa dopo ogni fotogramma.')}await sleep(80);return}
+    log(k?'DTARTCY ancora senza risposta: la striscia potrebbe restare spenta.':'DTARTCY senza risposta: lo rimando.','err')}
+  await sleep(80)}
 async function bulk(tg,o,runs,cy=1,fast=false){if(!cCol)return false;const per=bigBulk?14:2,frames=[];
   for(let s=0;s<runs.length;s+=per){const d=[];for(const r of runs.slice(s,s+per))d.push(r.n>>8,r.n&255,...r.b);const f=new Uint8Array(per*7+2);f[0]=d.length+1;f[1]=frames.length&255;f.set(d,2);frames.push(f)}
   const t0=performance.now(),fail=why=>{log(`Fotogramma non inviato: ${why} (${frames.length} pezzi, ${runs.length} tratti${fast?', veloce':''}, dopo ${Math.round(performance.now()-t0)} ms)`,'err');if(++bulkFail>=2&&bulkState<1){bulkState=-1;log('Il controller non accetta l\'invio in blocco: uso un LED alla volta.')}return false};
@@ -742,7 +753,7 @@ async function bulk(tg,o,runs,cy=1,fast=false){if(!cCol)return false;const per=b
     try{await wr(cCol,f)}catch(e){if(bigBulk){bigBulk=false;log('Frame da 100 byte rifiutato: passo a frame più piccoli.');return false}return fail(`scrittura del pezzo ${j+1} rifiutata (${e&&e.message||e})`)}
     if(a){const r=await a;if(!r||r.startsWith('ERROR'))return fail(`pezzo ${j+1}: `+(r?'risposta '+r:'nessuna conferma'))}}
   const dn=waitAck(t=>/^(DOOTCPOK|ERROR)/.test(t),1200);await send(named('DOOTCP'),'',true);const r=await dn;if(!r||!r.startsWith('DOOTCPOK'))return fail('chiusura DOOTCP: '+(r?'risposta '+r:'nessuna conferma'));
-  await send(named('DTARTCY',[cy]),'DTARTCY '+cy,cy===1);if(bulkState!==1)log('Invio in blocco accettato dal controller.');bulkState=1;bulkFail=0;drawing=true;
+  await showFrame(cy);if(bulkState!==1)log('Invio in blocco accettato dal controller.');bulkState=1;bulkFail=0;drawing=true;
   tg.forEach((v,i)=>{sent[i]=kOf(v,o);cells[i]=v.c;paintCell(i)});stats.leds+=tg.length;return true}
 /* Coreografie in movimento con l'invio in blocco: sempre il fotogramma intero, mai mescolato
    all'invio di un LED alla volta, a passo costante e calcolato per l'istante in cui comparirà. */
