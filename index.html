@@ -64,9 +64,13 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
 input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:var(--track,var(--sf2))}
 input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 5px #0006}
 
-.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--sf2);border-radius:12px;padding:3px;gap:3px}
-.seg button{min-height:36px;border:0;border-radius:9px;background:transparent;font-weight:650;font-size:13px;color:var(--mute);padding:0 8px;white-space:nowrap;transition:background .15s,color .15s}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--sf2);border-radius:12px;padding:3px;gap:3px}
+.seg button{min-height:36px;border:0;border-radius:9px;background:transparent;font-weight:650;font-size:13px;color:var(--mute);padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .15s,color .15s}
 .seg button[aria-pressed=true]{background:var(--sf);color:var(--ink);box-shadow:0 1px 3px #0002}
+@media(max-width:440px){
+  .seg button{font-size:12px;padding:0 4px}
+  .stage-seg button,.stage-btn{font-size:11.5px;padding:4px 7px}
+}
 
 .chips{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding:2px 0;max-width:100%}
 .chips::-webkit-scrollbar{display:none}
@@ -78,7 +82,8 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radiu
 .sw button{flex:none;width:38px;height:38px;border-radius:50%;border:2px solid var(--line);padding:0}
 .sw button[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2.5px var(--acc)}
 .sw button.more{background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)}
-.cchip{display:flex;align-items:center;gap:9px;min-height:44px;padding:0 12px 0 7px;border:1px solid var(--line);border-radius:13px;background:var(--sf2);font-weight:650;font-size:13.5px;text-align:left}
+.cchip{display:flex;align-items:center;gap:9px;min-height:44px;padding:0 12px 0 7px;border:1px solid var(--line);border-radius:13px;background:var(--sf2);font-weight:650;font-size:13.5px;text-align:left;overflow:hidden}
+.cchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cchip i{width:28px;height:28px;border-radius:50%;border:2px solid #fff4;flex:none}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 
@@ -164,13 +169,11 @@ canvas.stage-cv:active{cursor:grabbing}
 @keyframes run{to{filter:hue-rotate(360deg)}}
 
 /* Choreography Pills */
-.ds-strip{display:grid;grid-auto-flow:column;grid-auto-columns:max-content;grid-template-rows:repeat(2,auto);gap:7px;overflow-x:auto;scrollbar-width:none;padding:2px 0;max-width:100%}
-#dsS.ds-strip{grid-template-rows:auto}
-.ds-strip::-webkit-scrollbar{display:none}
-.ds-pill{min-height:40px;padding:6px 13px;border:1px solid var(--line);border-radius:12px;background:var(--sf2);font-weight:650;font-size:13.5px;white-space:nowrap;display:inline-flex;align-items:center;gap:7px;width:max-content}
-@media(min-width:860px){.ds-strip{display:flex;flex-wrap:wrap;overflow-x:visible}}
+.ds-strip{display:flex;flex-wrap:wrap;gap:7px;padding:2px 0;max-width:100%}
+.ds-pill{min-height:38px;padding:6px 11px;border:1px solid var(--line);border-radius:11px;background:var(--sf2);font-weight:650;font-size:13px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;max-width:100%}
+@media(max-width:440px){.ds-pill{min-height:36px;padding:5px 10px;font-size:12.5px}}
 .ds-pill[aria-pressed=true]{background:var(--acc);color:var(--acc-ink);border-color:transparent}
-.ds-dot{width:8px;height:8px;border-radius:50%;background:currentColor;opacity:.5}
+.ds-dot{width:8px;height:8px;border-radius:50%;background:currentColor;opacity:.5;flex:none}
 .ds-pill[aria-pressed=true] .ds-dot{opacity:1}
 
 /* Pixel 8x8 & Text */
@@ -198,7 +201,7 @@ canvas.paint-cv{width:100%;height:290px;display:block;touch-action:none}
 .side-btn[aria-pressed=true]{border:2px solid var(--acc);background:var(--acc-soft)}
 
 .scan-viewport{position:relative;border-radius:20px;background:#05060a;border:1px solid var(--line);overflow:hidden}
-.scan-viewport-top{position:absolute;top:8px;left:8px;right:8px;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:6px;pointer-events:none}
+.scan-viewport-top{position:absolute;top:8px;left:8px;right:8px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;pointer-events:none}
 .scan-viewport-top>*{pointer-events:auto}
 .scan-media{position:relative;width:100%;min-height:280px;display:grid;place-items:center}
 .scan-media video{width:100%;max-height:54vh;display:block;object-fit:contain;background:#000}
@@ -431,7 +434,7 @@ input[type=number]{min-height:42px;width:96px;border:1.5px solid var(--line);bor
       <!-- Left / Top Canvas or Grid -->
       <div style="display:grid;gap:10px">
         <div id="paintMapWrap" class="paint-stage">
-          <div style="position:absolute;top:8px;left:8px;right:8px;z-index:4;display:flex;justify-content:space-between;align-items:center;pointer-events:none">
+          <div style="position:absolute;top:8px;left:8px;right:8px;z-index:4;display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;align-items:center;pointer-events:none">
             <div class="seg" id="paintAngleSeg" style="pointer-events:auto;background:rgba(15,18,26,.85)">
               <button type="button" data-v="0" aria-pressed="true">Davanti</button>
               <button type="button" data-v="90" aria-pressed="false">Destra</button>
@@ -1663,7 +1666,24 @@ const DS=[
   {n:'Faro che gira',anim:1,f:(p,t,o)=>fr(p.th-t/o.per)<1/o.n?o.A:o.B},
   {n:'Spirale attorno',anim:1,f:(p,t,o)=>fr(p.th+p.h*o.n/2-t/o.per)<.4?o.A:o.B},
   {n:'Arcobaleno attorno',anim:1,f:(p,t,o)=>hsv(fr(p.th+p.h*.25-t/o.per))},
-  {n:'Fuochi d\'artificio',anim:1,f:(p,t,o)=>{const q=t/o.per*2,k=Math.floor(q),ph=fr(q),cx=.2+.6*hash(k+.11),cy=.35+.5*hash(k+.53),d=Math.hypot(p.u-cx,p.v-cy);return Math.abs(d-ph*.55)<.07?hsv(hash(k+.29)):o.B}}
+  {n:'Fuochi d\'artificio',anim:1,f:(p,t,o)=>{const q=t/o.per*2,k=Math.floor(q),ph=fr(q),cx=.2+.6*hash(k+.11),cy=.35+.5*hash(k+.53),d=Math.hypot(p.u-cx,p.v-cy);return Math.abs(d-ph*.55)<.07?hsv(hash(k+.29)):o.B}},
+  {n:'Bande alternate',f:(p,t,o)=>Math.floor(p.s*o.n)%2?o.B:o.A},
+  {n:'Trame natalizie',f:(p)=>XMAS[Math.floor(hash(p.id+.7)*5)]},
+  {n:'Bicolore attorno',f:(p,t,o)=>fr(p.th+p.h*.5)<.5?o.A:o.B},
+  {n:'Tramonto',f:(p)=>p.v<.45?mixc([48,12,96],[255,80,10],p.v/.45):mixc([255,80,10],[255,210,40],(p.v-.45)/.55)},
+  {n:'Respiro',anim:1,f:(p,t,o)=>mixc(o.A,o.B,.5-.5*Math.cos(t/o.per*Math.PI*2))},
+  {n:'Onde morbide',anim:1,f:(p,t,o)=>mixc(o.A,o.B,.5+.5*Math.sin((p.s*o.n-t/o.per)*Math.PI*2))},
+  {n:'Cometa',anim:1,f:(p,t,o)=>{const d=fr(t/o.per-p.i);return d<.22?mixc(o.A,o.B,d/.22):o.B}},
+  {n:'Rimbalzo',anim:1,f:(p,t,o)=>{const pos=Math.abs(fr(t/o.per)*2-1);return Math.abs(p.s-pos)<.6/o.n?o.A:o.B}},
+  {n:'Cuore che batte',anim:1,f:(p,t,o)=>{const ph=fr(t/o.per),bt=Math.exp(-((ph-.15)**2)/.004)+.65*Math.exp(-((ph-.32)**2)/.005);return mixc(o.B,o.A,Math.min(1,bt*(1-p.r*.55)))}},
+  {n:'Fuoco scoppiettante',anim:1,f:(p,t,o)=>{const tk=Math.floor(t*8/Math.max(.3,o.per*.25)),fl=hash(p.id+tk*.13),h=Math.max(0,1-p.v*1.1+(fl-.5)*.38);return h>.55?[255,Math.round(150*Math.min(1,(h-.55)*2.2)),0]:h>.15?[Math.round(255*(h-.15)/.4),24,0]:K}},
+  {n:'Aurora boreale',anim:1,f:(p,t,o)=>hsv(.35+.2*Math.sin(p.u*4+t/o.per*Math.PI*2)+.12*Math.cos(p.v*3-t/o.per*Math.PI*2))},
+  {n:'Lucciole',anim:1,f:(p,t,o)=>{const ph=fr(t/o.per+hash(p.id+.31)),b=ph<.35?Math.sin(ph/.35*Math.PI):0;return mixc(o.B,o.A,b)}},
+  {n:'Cascata',anim:1,f:(p,t,o)=>mixc(o.A,o.B,fr(p.v*o.n*.5+t/o.per))},
+  {n:'Doppia elica 3D',anim:1,f:(p,t,o)=>{const ph=fr(p.th+p.h*(o.n/3)-t/o.per);return ph<.22?o.A:Math.abs(ph-.5)<.22?o.B:K}},
+  {n:'Vortice 3D',anim:1,f:(p,t,o)=>hsv(fr(p.th*2-t/o.per+p.h*.5))},
+  {n:'Strobo bicolore',anim:1,f:(p,t,o)=>fr(t/o.per*o.n)<.5?o.A:o.B},
+  {n:'Caramella',anim:1,f:(p,t,o)=>fr((p.u+p.v)*(o.n/2)-t/o.per)<.5?[255,0,0]:WHITE}
 ];
 DS.forEach((d,i)=>d.id=i);
 $('dsS').innerHTML=DS.filter(d=>!d.anim&&!d.pixOnly).map(d=>`<button type="button" class="ds-pill" data-d="${d.id}" aria-pressed="false"><i class="ds-dot"></i>${d.n}</button>`).join('');
