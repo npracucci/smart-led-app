@@ -1,0 +1,30 @@
+STRISCIA LED - app installabile (PWA)
+
+Contenuto della cartella
+  index.html            l'app
+  manifest.webmanifest  nome, icone e modalità a schermo intero
+  sw.js                 service worker: funziona offline e si aggiorna da sola
+  icons/                icone per la schermata Home
+
+Per installarla sul telefono l'app deve stare su un indirizzo https.
+Un file aperto dal telefono (file://) non si può installare.
+
+Metodo consigliato: GitHub Pages (gratis, indirizzo fisso)
+  1. Su github.com crea un repository pubblico, ad esempio "striscia-led".
+  2. "Add file" > "Upload files": trascina TUTTO il contenuto di questa cartella,
+     compresa la cartella icons, poi "Commit changes".
+  3. Settings > Pages > Source: "Deploy from a branch", branch "main", cartella "/ (root)", Save.
+  4. Dopo un minuto l'app è su https://TUONOME.github.io/striscia-led/
+
+Installazione sul telefono (Chrome per Android)
+  1. Apri l'indirizzo https in Chrome.
+  2. Vai in Altro > "Installa l'app", oppure menu ⋮ > "Installa app" / "Aggiungi a schermata Home".
+  3. Al primo avvio dall'icona tocca Connetti e scegli la striscia. Dalla volta dopo basta "Riconnetti".
+
+Aggiornare l'app
+  Carica il nuovo index.html nello stesso repository. L'app installata si aggiorna
+  alla successiva apertura con la rete attiva.
+
+Portare la mappa già fatta
+  Ogni indirizzo ha il suo spazio di salvataggio. Nella vecchia pagina vai in
+  Show > Mappa > "Copia mappa", poi nell'app installata "Importa mappa" e incolla.
