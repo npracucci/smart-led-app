@@ -278,11 +278,12 @@ input[type=number]{min-height:48px;width:110px;border:1.5px solid var(--line);bo
     <p class="hint"><b>Prova 1.</b> Carica il disegno "Onde" come immagine e poi manda <code>DTARTCY</code> con il valore scelto. Le coreografie usano sempre 1: prova 0, 2, 3, 4… e guarda se l'immagine si muove.</p>
     <div class="kv" style="align-items:center"><label for="tCy">Valore di DTARTCY</label><input type="number" id="tCy" min="0" max="255" value="2"></div>
     <button class="btn" id="bTestCy">Prova 1: immagine e DTARTCY</button>
-    <p class="hint"><b>Prova 2.</b> Avvia un effetto della scheda Effetti dandogli come tavolozza i colori di "Onde", uno per LED (al massimo 255), invece dei soliti 7. Se un effetto fa scorrere quei colori, l'onda gira da sola. Se vedi solo i 7 colori di sempre, il controller ha ignorato la tavolozza lunga.</p>
+    <p class="hint"><b>Prova 2.</b> Avvia un effetto della scheda Effetti con una tavolozza scelta qui: metà colore A e metà colore B, invece dei 7 colori soliti. Se vedi solo A e B, il controller accetta la tavolozza; se vedi i 7 colori soliti, l'ha ignorata. Comincia con 7 colori, poi aumenta (16, 32, 64…) per trovare il massimo. Cerca anche un effetto che faccia scorrere i colori lungo la striscia.</p>
+    <div class="kv" style="align-items:center"><label for="tColors">Numero di colori (2–255)</label><input type="number" id="tColors" min="2" max="255" value="7"></div>
     <div class="kv" style="align-items:center"><label for="tFx">Effetto (1–10)</label><input type="number" id="tFx" min="1" max="10" value="1"></div>
     <div class="kv" style="align-items:center"><label for="tSpd">Velocità (0–100)</label><input type="number" id="tSpd" min="0" max="100" value="50"></div>
     <div class="kv" style="align-items:center"><label for="tDir">Direzione (0 o 1)</label><input type="number" id="tDir" min="0" max="1" value="0"></div>
-    <button class="btn" id="bTestMult">Prova 2: effetto con i colori di Onde</button>
+    <button class="btn" id="bTestMult">Prova 2: effetto con i colori A e B</button>
     <p class="hint"><b>Prova 3.</b> Accende tutta la striscia con il colore A usando un "modo" del comando <code>DOOD</code>. Il 2 è il colore fisso; lo 0 è quello di "Scintillio". Prova anche 1, 3, 4, 5.</p>
     <div class="kv" style="align-items:center"><label for="tMode">Modo</label><input type="number" id="tMode" min="0" max="255" value="1"></div>
     <div class="kv" style="align-items:center"><label for="tMSpd">Velocità (0–100)</label><input type="number" id="tMSpd" min="0" max="100" value="60"></div>
@@ -778,11 +779,11 @@ $('bTestCy').onclick=()=>{if(!lab())return;const v=num('tCy',0,255);
     if(await bulk(tg,o,toRuns(tg,o),v)){mode='paint';preview('paint');toast('DTARTCY '+v+' inviato: guarda se la striscia si muove')}
     else toast('Il controller non ha accettato l\'immagine: guarda il registro',1)})};
 $('bTestMult').onclick=()=>{if(!lab())return;const k=num('tFx',1,10),id=FX[k-1],spd=num('tSpd',0,100),dir=num('tDir',0,1);
-  q(async()=>{const {o,tg}=waveFrame(),pal=tg.slice(0,255).map(v=>v.c),pct=o.bri;
-    log(`PROVA 2: effetto ${k} con ${pal.length} colori di "Onde", velocità ${spd}, direzione ${dir}`);
+  q(async()=>{const o=opts(),nc=num('tColors',2,255),pal=[...Array(nc)].map((_,i)=>i<Math.ceil(nc/2)?o.A:o.B),pct=o.bri;
+    log(`PROVA 2: effetto ${k} con ${nc} colori (${Math.ceil(nc/2)} A e ${nc-Math.ceil(nc/2)} B), velocità ${spd}, direzione ${dir}`);
     const ack=waitAck(t=>t.startsWith('MULTOK'));await send(P.mult(id,dir,spd,pal.length,pct),'MULT effetto '+k+' con '+pal.length+' colori');
     if(!await ack)log('Nessun MULTOK: forse il controller non accetta '+pal.length+' colori','err');
-    await colourFrames(pct,pal);drawing=false;sent=[];mode='fx';fxId=id;markFx();preview('fx');toast('Effetto '+k+' inviato: guarda se l\'onda scorre')})};
+    await colourFrames(pct,pal);drawing=false;sent=[];mode='fx';fxId=id;markFx();preview('fx');toast('Effetto '+k+' con '+nc+' colori inviato: guarda quali colori compaiono')})};
 $('bTestMode').onclick=()=>{if(!lab())return;const m=num('tMode',0,255),spd=num('tMSpd',0,100);
   q(async()=>{const o=opts();log(`PROVA 3: tutta la striscia col colore A, modo ${m}, velocità ${spd}`);drawing=false;await enterDraw();
     await send(P.fill(cells.length,m,spd,o.A,o.bri),'DOOD riempi '+cells.length+' LED modo '+m+' velocità '+spd);sent=[];mode='paint';toast('Modo '+m+' inviato')})};
