@@ -301,7 +301,9 @@ input[type=number]{min-height:48px;width:110px;border:1.5px solid var(--line);bo
     <button class="btn" id="bTestPlay">Prova 5: ciclo di scene sul controller</button>
     <p class="hint"><b>Prova 6.</b> Salva sul controller la coreografia in movimento come ciclo di disegni, come fa l'app originale con i disegni preferiti (scene di tipo 4): divide un giro della coreografia in tanti fotogrammi quante sono le scene e poi il controller li fa girare da solo, anche col telefono spento. Usa la coreografia avviata per ultima nella scheda Show (altrimenti "Onde") con i suoi colori, bande, durata del ciclo e luminosità. Comincia con 6 scene da 1 secondo e "Onde" a 6 bande; poi aumenta le scene e prova coreografie con più colori, come l'arcobaleno, per trovare i limiti. Il registro dice quanti tratti ha ogni scena e cosa risponde il controller.</p>
     <div class="kv" style="align-items:center"><label for="tPlN">Numero di scene (2–255)</label><input type="number" id="tPlN" min="2" max="255" value="6"></div>
-    <div class="kv" style="align-items:center"><label for="tPlDur">Durata di ogni scena (secondi)</label><input type="number" id="tPlDur" min="1" max="65535" value="1"></div>
+    <div class="kv" style="align-items:center"><label for="tPlDur">Durata di ogni scena (secondi)</label><input type="number" id="tPlDur" min="0" max="65535" step="0.1" value="1"></div>
+    <div class="kv" style="align-items:center"><label for="tPlUnit">La durata si conta in</label><select id="tPlUnit"><option value="1">secondi (come l'app originale)</option><option value="10">decimi di secondo</option><option value="100">centesimi di secondo</option><option value="1000">millesimi di secondo</option></select></div>
+    <p class="hint">Nei log dell'app originale la durata è un numero intero di 2 byte e 10 vale 10 secondi. Per provare durate sotto il secondo, scegli qui un'unità più piccola: l'app manda la durata moltiplicata (0,5 s in decimi diventa 5). Se il controller conta in secondi, quel 5 durerà 5 secondi; se le scene vanno più veloci, abbiamo trovato un'unità o un byte che lo cambia. Prova anche 0.</p>
     <button class="btn" id="bTestDraw">Prova 6: coreografia come ciclo di disegni</button>
   </div>
   <div class="card">
@@ -859,12 +861,12 @@ $('bTestPlay').onclick=()=>{if(!lab())return;const dur=num('tScDur',1,65535);
    [lunghezza] i i durata(2 byte) 04 + tratti da 7 byte (n LED a 2 byte, R G B, modo, velocità), come in DOOT. */
 let lastDs=null;
 $('bTestDraw').onclick=()=>{const d=(cur&&cur.anim)?cur:(lastDs&&lastDs.anim?lastDs:DS.find(x=>x.n==='Onde'));if(!lab())return;
-  const N=num('tPlN',2,255),dur=num('tPlDur',1,65535);
+  const N=num('tPlN',2,255),u=+$('tPlUnit').value||1,sec=Math.max(0,+$('tPlDur').value||0),dur=Math.min(65535,Math.round(sec*u));
   q(async()=>{const o=opts(),sc=[];
     for(let i=0;i<N;i++){const tg=frame(d,i*o.per/N,o),runs=toRuns(tg,o),b=[];for(const r of runs)b.push(r.n>>8,r.n&255,...r.b);
       sc.push(new Uint8Array([5+b.length,i,i,dur>>8,dur&255,4,...b]))}
     const tr=sc.map(f=>(f.length-6)/7);
-    log(`PROVA 6: "${d.n}" in ${N} scene da ${dur} s (un giro di ${o.per} s), tratti per scena da ${Math.min(...tr)} a ${Math.max(...tr)}, pacchetti fino a ${Math.max(...sc.map(f=>f.length))} byte`);
+    log(`PROVA 6: "${d.n}" in ${N} scene da ${sec} s, valore di durata inviato ${dur} = byte ${hex([dur>>8,dur&255])}${u>1?' (in '+({10:'decimi',100:'centesimi',1000:'millesimi'})[u]+')':''} (un giro di ${o.per} s), tratti per scena da ${Math.min(...tr)} a ${Math.max(...tr)}, pacchetti fino a ${Math.max(...sc.map(f=>f.length))} byte`);
     if(sc.some(f=>f.length>256)){log('PROVA 6: una scena supera 255 byte: il controller non può riceverla in un pacchetto solo. Usa meno bande o un\'altra coreografia.','err');toast('Scene troppo dettagliate',1);return}
     const a=waitAck(t=>/^(SPLAYOK|ERROR)/.test(t),1200);await send(named('SPLAY',[N,N]),'SPLAY '+N+' '+N);
     let r=await a;if(!r||r.startsWith('ERROR')){log('PROVA 6: SPLAY '+(r?'rifiutato: '+r:'senza risposta'),'err');toast('Il controller non ha accettato SPLAY',1);return}
