@@ -293,6 +293,12 @@ input[type=number]{min-height:48px;width:110px;border:1.5px solid var(--line);bo
     <p class="hint"><b>Prova 4.</b> Usa il modo e la velocità della prova 3, ma accende i LED uno dopo l'altro lungo la direzione di "Onde", distribuendo le partenze sul tempo scelto. Se ogni LED pulsa con un ritmo suo, che parte da quando riceve il comando, vedrai un'onda che continua a scorrere da sola anche dopo la fine dell'invio. Se dopo l'invio i LED pulsano tutti insieme, il controller li tiene sincronizzati.</p>
     <div class="kv" style="align-items:center"><label for="tSpread">Partenze distribuite su (secondi)</label><input type="number" id="tSpread" min="0.5" max="30" step="0.5" value="3"></div>
     <button class="btn" id="bTestWave">Prova 4: partenze sfalsate</button>
+    <p class="hint"><b>Prova 5.</b> Salva sul controller un ciclo di scene che poi gira da solo, come i preferiti in ciclo dell'app originale (<code>SPLAY</code>, una riga per scena, <code>SPLACP</code>, <code>STARTCY</code>). Le scene già scritte sono quelle del tuo log: gli effetti 7 e 8 ogni 10 secondi. Prima prova così com'è; poi accorcia la durata (1 s); poi cambia i byte di una scena: il secondo è il numero dell'effetto, il primo forse il tipo di scena (prova 2, 3… dopo aver caricato "Onde" con la prova 1, per vedere se una scena può essere un disegno). Lascia vuota la terza scena se non serve.</p>
+    <div class="kv" style="align-items:center"><label for="tScDur">Durata di ogni scena (secondi)</label><input type="number" id="tScDur" min="1" max="65535" value="10"></div>
+    <div class="kv" style="align-items:center"><label for="tSc1">Scena 1 (12 byte)</label><input type="text" id="tSc1" value="01 07 01 32 50 02 df 00 00 ff ff ff" spellcheck="false"></div>
+    <div class="kv" style="align-items:center"><label for="tSc2">Scena 2 (12 byte)</label><input type="text" id="tSc2" value="01 08 01 32 50 02 ee 00 00 ff ff ff" spellcheck="false"></div>
+    <div class="kv" style="align-items:center"><label for="tSc3">Scena 3 (12 byte)</label><input type="text" id="tSc3" value="" spellcheck="false"></div>
+    <button class="btn" id="bTestPlay">Prova 5: ciclo di scene sul controller</button>
   </div>
   <div class="card">
     <div class="row" style="justify-content:space-between"><h3>Registro pacchetti</h3><button class="btn" id="bCopy" style="flex:0 0 auto">Copia</button></div>
@@ -827,6 +833,23 @@ $('bTestWave').onclick=()=>{if(!lab())return;const m=num('tMode',0,255),spd=num(
       await send(P.dood(p.id,m,spd,o.A,o.bri),'',true)}}finally{quietAcks=false}
     sent=[];mode='paint';log(`PROVA 4 finita in ${((performance.now()-t0)/1000).toFixed(1)} s, ritardo massimo sul programma ${Math.round(late)} ms`);
     toast('Invio finito: guarda se l\'onda continua a scorrere')})};
+
+/* Prova 5: ciclo di scene salvato sul controller, ricostruito dal log dell'app originale (13 dic):
+   SPLAY n 2 → SPLAYOK; per ogni scena 17 byte in chiaro: 10 i i durata(2 byte) + 12 byte → SPLAREOK; SPLACP → SPLACPOK; STARTCY 1. */
+$('bTestPlay').onclick=()=>{if(!lab())return;const dur=num('tScDur',1,65535);
+  const sc=[];for(const id of ['tSc1','tSc2','tSc3']){const t=$(id).value.trim();if(!t)continue;
+    const b=t.split(/[\s,]+/).map(x=>parseInt(x,16));if(b.length!==12||b.some(x=>!(x>=0&&x<256))){toast(id.replace('tSc','Scena ')+': servono 12 byte esadecimali',1);return}sc.push(b)}
+  if(!sc.length){toast('Scrivi almeno una scena',1);return}
+  q(async()=>{log(`PROVA 5: ciclo di ${sc.length} scene, ${dur} s ciascuna`);
+    const a=waitAck(t=>/^(SPLAYOK|ERROR)/.test(t),1200);await send(named('SPLAY',[sc.length,2]),'SPLAY '+sc.length+' 2');
+    let r=await a;if(!r||r.startsWith('ERROR')){log('PROVA 5: SPLAY '+(r?'rifiutato: '+r:'senza risposta'),'err');toast('Il controller non ha accettato SPLAY',1);return}
+    for(const [i,b] of sc.entries()){const f=new Uint8Array([16,i,i,dur>>8,dur&255,...b]);
+      const w=waitAck(t=>/^(SPLAREOK|ERROR)/.test(t),1200);await wr(cCol,f);log('→ scena '+(i+1)+' (in chiaro su 960a)  '+hex(f));
+      r=await w;if(!r||r.startsWith('ERROR')){log('PROVA 5: scena '+(i+1)+' '+(r?'rifiutata: '+r:'senza risposta'),'err');toast('Scena '+(i+1)+' non accettata',1);return}}
+    const c=waitAck(t=>/^(SPLACPOK|ERROR)/.test(t),1200);await send(named('SPLACP'),'SPLACP');
+    r=await c;if(!r||r.startsWith('ERROR')){log('PROVA 5: SPLACP '+(r?'rifiutato: '+r:'senza risposta'),'err');toast('Il controller non ha chiuso il ciclo',1);return}
+    await send(named('STARTCY',[1]),'STARTCY 1');drawing=false;sent=[];mode='fx';preview('fx');
+    toast('Ciclo avviato: guarda se le scene si alternano da sole')})};
 
 /* ---------- Navigazione ---------- */
 let view=store.get('tab','color'),sub=store.get('sub','ch');
