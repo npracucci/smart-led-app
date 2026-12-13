@@ -287,6 +287,9 @@ input[type=number]{min-height:48px;width:110px;border:1.5px solid var(--line);bo
     <div class="kv" style="align-items:center"><label for="tMode">Modo</label><input type="number" id="tMode" min="0" max="255" value="1"></div>
     <div class="kv" style="align-items:center"><label for="tMSpd">Velocità (0–100)</label><input type="number" id="tMSpd" min="0" max="100" value="60"></div>
     <button class="btn" id="bTestMode">Prova 3: tutta la striscia in un modo</button>
+    <p class="hint"><b>Prova 4.</b> Usa il modo e la velocità della prova 3, ma accende i LED uno dopo l'altro lungo la direzione di "Onde", distribuendo le partenze sul tempo scelto. Se ogni LED pulsa con un ritmo suo, che parte da quando riceve il comando, vedrai un'onda che continua a scorrere da sola anche dopo la fine dell'invio. Se dopo l'invio i LED pulsano tutti insieme, il controller li tiene sincronizzati.</p>
+    <div class="kv" style="align-items:center"><label for="tSpread">Partenze distribuite su (secondi)</label><input type="number" id="tSpread" min="0.5" max="30" step="0.5" value="3"></div>
+    <button class="btn" id="bTestWave">Prova 4: partenze sfalsate</button>
   </div>
   <div class="card">
     <div class="row" style="justify-content:space-between"><h3>Registro pacchetti</h3><button class="btn" id="bCopy" style="flex:0 0 auto">Copia</button></div>
@@ -783,6 +786,15 @@ $('bTestMult').onclick=()=>{if(!lab())return;const k=num('tFx',1,10),id=FX[k-1],
 $('bTestMode').onclick=()=>{if(!lab())return;const m=num('tMode',0,255),spd=num('tMSpd',0,100);
   q(async()=>{const o=opts();log(`PROVA 3: tutta la striscia col colore A, modo ${m}, velocità ${spd}`);drawing=false;await enterDraw();
     await send(P.fill(cells.length,m,spd,o.A,o.bri),'DOOD riempi '+cells.length+' LED modo '+m+' velocità '+spd);sent=[];mode='paint';toast('Modo '+m+' inviato')})};
+$('bTestWave').onclick=()=>{if(!lab())return;const m=num('tMode',0,255),spd=num('tMSpd',0,100),D=Math.max(.5,Math.min(30,+$('tSpread').value||3))*1000;
+  q(async()=>{const o=opts(),order=geom().pts.slice().sort((a,b)=>a.s-b.s);
+    log(`PROVA 4: ${order.length} LED col colore A, modo ${m}, velocità ${spd}, partenze distribuite su ${D/1000} s lungo la direzione di "Onde"`);
+    drawing=false;await enterDraw();await send(P.fill(cells.length,2,100,K,100),'',true);await sleep(300);
+    quietAcks=true;let late=0;const t0=performance.now();
+    try{for(const p of order){const w=t0+p.s*D-performance.now();if(w>4)await sleep(w);else late=Math.max(late,-w);
+      await send(P.dood(p.id,m,spd,o.A,o.bri),'',true)}}finally{quietAcks=false}
+    sent=[];mode='paint';log(`PROVA 4 finita in ${((performance.now()-t0)/1000).toFixed(1)} s, ritardo massimo sul programma ${Math.round(late)} ms`);
+    toast('Invio finito: guarda se l\'onda continua a scorrere')})};
 
 /* ---------- Navigazione ---------- */
 let view=store.get('tab','color'),sub=store.get('sub','ch');
