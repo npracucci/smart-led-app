@@ -40,6 +40,23 @@ Chiave fissa (16 byte):
 
 ---
 
+## 2bis. Avvio connessione dell'app originale (dai log btsnoop del 13/12/2026)
+
+Dopo la connessione l'app del produttore fa uno scambio su un'altra caratteristica (handle `0x82`/`0x84`, pacchetti da 17 e 5 byte, tra cui la stringa ASCII `pass`), poi manda su `…9600`:
+
+| Comando | Esempio in chiaro | Risposta |
+| --- | --- | --- |
+| `TIME` | `15 "TIME" 07 13 …` (data e ora) | — |
+| `VE` | `03 "VE" 00` e `03 "VE" 01` | `V023.09.12.1` e `V122.12.02.1` (versioni firmware) |
+| `CT` | `0E "CT" 01 01 00 00 00CA 00CA …` | `CONNECTOK` |
+
+- In `CT` il valore `00CA` (= 202) è il numero di LED. L'app lo manda una seconda volta con il primo argomento a `00`.
+- La nostra app non manda `TIME`, `VE` né `CT` e funziona lo stesso: non sono necessari.
+
+> **Risposte:** dopo i `d[0]` caratteri validi il blocco contiene spesso resti di risposte precedenti (es. `DOODOK` seguito da `SPLACPO`). Va letto solo il numero di caratteri indicato in `d[0]`.
+
+---
+
 ## 3. Comandi su Caratteristica `…9600` (Cifrati)
 
 ### 3.1 Accensione e Spegnimento (`TURN`)
@@ -61,6 +78,9 @@ Chiave fissa (16 byte):
 | `9..11` | `R1, G1, B1` | Colore 1 scalato per `pct / 100` (`Math.floor(v * pct / 100)`) |
 | `12..14` | `R2, G2, B2` | Colore 2 scalato per `pct / 100` |
 | `15` | `5..100` | Luminosità `pct` |
+
+- **Uso nell'app originale:** nei log compare quasi solo lo stile `0`. La modalità fotocamera dell'app originale **non** colora i LED uno per uno: manda `SGLS` stile `0` con `Colore 1 = Colore 2`, un colore per tutta la striscia, circa 8,5 volte al secondo (mediana 118 ms tra un comando e l'altro), e aspetta ogni volta `SGLSOK`, che arriva in circa 25 ms.
+- **Stili `1..9`:** sono effetti del controller, ma i loro nomi nell'app originale non sono verificati. Nell'app si chiamano provvisoriamente "Stile 2…10".
 
 ### 3.3 Effetti Controller + Palette (`MULT`)
 1. Invio comando `MULT` cifrato su `…9600`:
@@ -90,7 +110,7 @@ Chiave fissa (16 byte):
   ```
   - `type = 1`: `pos` è l'indice del LED (`0..N-1`).
   - `type = 0`: `pos` è il numero totale di LED (`N`) da riempire.
-  - `mode`: `2` = fisso, `1` = respiro, `0` = lampeggio/scintillio (altri valori sperimentali `3, 4, 5` testabili).
+  - `mode`: `2` = fisso, `0` = lampeggio, `1` = lampeggio con sfumatura. Verificato salvando tre disegni nell'app originale: identici tranne questo byte. Altri valori (`3, 4, 5`) non verificati.
   - `speed`: `1..100` (`100` se fisso).
   - `R, G, B`: colore già scalato per `light / 100`.
   - `light`: `1..100`.
@@ -116,7 +136,7 @@ Ogni tratto consecutivo di LED con stesso colore scalato e stesso modo occupa **
 ```
 - `count`: numero di LED consecutivi (`1..65535`).
 - `R, G, B`: già moltiplicati per `bri / 100`.
-- `mode`: `2` fisso, `1` respiro, `0` lampeggio (`2` se spento).
+- `mode`: `2` fisso, `0` lampeggio, `1` lampeggio con sfumatura (`2` se spento).
 - `speed`: `100` se `mode === 2`, altrimenti `60`.
 
 ### 4.2 Sequenza di invio fotogramma
@@ -141,7 +161,7 @@ Ogni tratto consecutivo di LED con stesso colore scalato e stesso modo occupa **
    [8] "DTARTCY" [cy]
    ```
    - `cy = 1` mostra il fotogramma appena caricato (le coreografie live usano sempre `1`).
-   - Alcuni firmware rispondono a `DTARTCY` (`DTART...` / `ERROR`), altri no (in quel caso si attende una pausa fissa ~80 ms prima del fotogramma successivo).
+   - **Non verificato** se il controller risponde a `DTARTCY`: nei log dell'app originale non c'è nessuna risposta. L'app aspetta fino a 400 ms una risposta `DTART…`/`ERROR`; dopo 3 invii senza risposta si limita a una pausa fissa di ~80 ms prima del fotogramma successivo.
 
 ---
 
@@ -154,19 +174,34 @@ Permette al controller di riprodurre autonomamente una sequenza ciclica di scene
    ```text
    [7] "SPLAY" [num_scene] [num_pacchetti_totali]
    ```
-   Attesa ACK `SPLAYOK` (limite pacchetti totali: `<= 255`).
+   Attesa ACK `SPLAYOK`. Limite di pacchetti totali `<= 255`: **dedotto** dal numero di pacchetto da 1 byte, non provato. Non è provato neanche il numero massimo di scene.
 2. **Pacchetti scena in chiaro su `…960a`:**
    - **Scene di tipo effetto (17 byte totali):**
      ```text
      [16] [pkt_idx] [scene_idx] [dur_hi] [dur_lo] [12 byte descrittore scena]
      ```
      *(Esempio catturato dall'app originale per gli effetti 7 e 8: `01 07 01 32 50 02 df 00 00 ff ff ff` e `01 08 01 32 50 02 ee 00 00 ff ff ff`.)*
+
+     Il **primo byte** del descrittore è il **tipo di scena**. Prove con la "Prova 5" (resto del descrittore `07 01 32 50 02 df 00 00 ff ff ff`):
+
+     | Tipo | Cosa si vede | Stato |
+     | --- | --- | --- |
+     | `00` | sfumatura fissa dal rosso al bianco dal primo all'ultimo LED (i byte successivi forse letti come colori) | osservato |
+     | `01` | effetto del controller; il **secondo byte** è il numero dell'effetto, come in `MULT` (provati `01`, `02`, `07`, `08`; `02` = LED che diventano rossi in sequenza) | verificato |
+     | `02` | accesi fissi solo i primi e gli ultimi LED | significato sconosciuto |
+     | `03` | niente | non valido? |
+     | `04` | disegno contenuto nella scena (vedi sotto) | verificato |
+
+     Non è chiaro il significato degli altri byte (`01 32 50 02 df/ee …`). I colori degli effetti sembrano venire dall'ultimo `MULT`.
    - **Scene di tipo disegno (`0x04`, usate per coreografie salvate):**
      Ogni scena viene suddivisa in pacchetti da massimo **13 tratti** (da 7 byte ciascuno):
      ```text
      [5 + b.length] [pkt_idx & 0xFF] [scene_idx] [dur_hi] [dur_lo] [0x04] [tratti da 7 byte...]
      ```
-     - `dur`: durata della scena in **secondi interi** (2 byte big-endian, minimo `1` s; il controller conta in secondi interi, quindi le animazioni salvate avanzano a scatti di almeno 1 s).
+     - `dur`: durata della scena in **secondi interi** (2 byte big-endian). Verificato: `10` = 10 s, `1` = 1 s, e con `0` la scena dura comunque circa 1 s. Mandare la durata in decimi, centesimi o millesimi non accelera niente, quindi le animazioni salvate avanzano a scatti di almeno 1 s.
+     - `pkt_idx` è progressivo su tutto il ciclo, non riparte a ogni scena. Una scena lunga occupa più pacchetti con lo stesso `scene_idx`. Esempio dall'app originale: 4 scene in 17 pacchetti, `SPLAY 04 11`.
+     - Dimensione: l'app originale non supera i 97 byte (13 tratti), ma il controller ha accettato anche pacchetti da 132 byte (18 tratti) in un'unica scrittura.
+     - Verificato sulla striscia: il ciclo continua a girare anche ad app chiusa.
    - Attesa ACK `SPLAREOK` (o `ERROR`) dopo ogni pacchetto.
 3. **Chiusura su `…9600`:**
    ```text
@@ -183,4 +218,7 @@ Permette al controller di riprodurre autonomamente una sequenza ciclica di scene
 ## 6. Note e Limiti Osservati
 - **Velocità streaming live (`DOOT`):** dipende dalla latenza BLE e dal numero di tratti RLE (animazioni molto frammentate su 200+ LED generano più tratti e più frame su `…960a`, riducendo gli FPS).
 - **Modalità veloce:** saltare l'attesa di `DOOTREOK` tra i chunk aumenta gli FPS ma, in caso di perdita di un pacchetto, `DOOTCP` o il fotogramma può fallire e richiedere il reinvio completo del frame.
+- **Spegnimenti improvvisi durante l'invio dal telefono:** con l'invio fotogramma per fotogramma (`DOOT…DTARTCY` di continuo) a volte **tutti** i LED si spengono insieme per un tempo variabile, anche senza errori di invio, e più spesso in modalità veloce. La causa non è ancora chiarita; l'ipotesi è un `DTARTCY` perso o arrivato troppo presto.
+- **Fermare un ciclo salvato:** non verificato. Si presume che un altro comando (`SGLS`, `MULT`, `DOOT`, `TURN`) lo interrompa.
+- **Catturare i log Bluetooth (Android, btsnoop):** il file esportato finisce di solito 30-40 minuti prima del momento dell'esportazione, quindi le ultime azioni mancano. Conviene spegnere e riaccendere il Bluetooth del telefono, aspettare qualche minuto e poi esportare; prima di analizzarlo, controllare l'ora dell'ultimo pacchetto. Gli orari nel file sono in UTC.
 - **Keep-awake:** durante lo streaming live o la mappatura con fotocamera è necessario `navigator.wakeLock.request('screen')` perché la sospensione dello schermo interrompe il loop JS / Web Bluetooth.
