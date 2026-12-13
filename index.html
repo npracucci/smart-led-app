@@ -190,6 +190,12 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,Menlo,monospace;b
 .filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .filebtn:focus-within{outline:3px solid var(--acc);outline-offset:2px}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.pxsets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.pxsets button{min-height:40px;border:0;border-radius:12px;background:var(--sf2);font-weight:650;font-size:14px;padding:0 12px}
+.pxgrid{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;max-width:280px;margin:0 auto}
+.pxgrid button{aspect-ratio:1;border:0;border-radius:5px;background:var(--sf2);padding:0;min-height:0}
+.pxgrid button[aria-pressed=true]{background:var(--pxc,#ff0000)}
+.txtin{width:100%;min-height:44px;font:inherit;font-size:16px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:inherit;padding:0 12px}
 </style>
 <section class="view" id="v-show" aria-labelledby="t-show" hidden>
   <h2 id="t-show">Show</h2>
@@ -216,6 +222,18 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,Menlo,monospace;b
         <div class="seg" id="fastSeg"><button data-v="0" aria-pressed="true">Con conferme</button><button data-v="1" aria-pressed="false">Veloce</button></div></div>
       <p class="hint">"Dal telefono": l'app manda un fotogramma dopo l'altro via Bluetooth, più fluido ma solo finché l'app resta aperta, e a volte la striscia si spegne per un attimo. "Veloce" non aspetta la conferma di ogni pezzo del fotogramma: se sotto l'anteprima compaiono errori, torna a "Con conferme". Lo schermo resta acceso mentre la coreografia gira.</p></div>
     </div>
+    <div class="card" id="pixCard">
+      <h3>Testo e immagini</h3>
+      <p class="hint">Valgono per le coreografie "Testo" e "Immagine": scorrono sulla forma dell'albero presa dalla mappa, un passo ogni "Cambio scena ogni". Lettere e pixel accesi usano il colore A.</p>
+      <div class="field"><div class="lab"><span>Testo</span></div><input type="text" class="txtin" id="txt" maxlength="30" value="BUON NATALE" spellcheck="false" aria-label="Testo da far scorrere"></div>
+      <div class="field"><div class="lab"><span>Immagine</span><span class="val">tocca le caselle per disegnare</span></div>
+        <div class="pxsets" id="pxSets"></div><div class="pxgrid" id="pxGrid" aria-label="Griglia dell'immagine, 8 per 8"></div></div>
+      <div class="field"><div class="lab"><span>Scorrimento</span></div>
+        <div class="seg" id="scrollSeg"><button data-v="h" aria-pressed="true">Orizzontale</button><button data-v="v" aria-pressed="false">Verticale</button></div></div>
+      <div class="field"><div class="lab"><span>Sfondo</span></div>
+        <div class="seg" id="bgSeg"><button data-v="1" aria-pressed="true">Spento</button><button data-v="0" aria-pressed="false">Colore B</button></div></div>
+    </div>
+    <input type="hidden" id="scroll" value="h"><input type="hidden" id="bgoff" value="1"><input type="hidden" id="pix" value="">
     <input type="hidden" id="ca" value="#ff0000"><input type="hidden" id="cb" value="#00ff40"><input type="hidden" id="fast" value="0"><input type="hidden" id="where" value="ctl">
   </div>
 
@@ -483,7 +501,7 @@ function setPower(on){power=on;store.set('power',on);$('bPower').setAttribute('a
 $('bPower').onclick=()=>{buzz(15);const on=!power;if(!on)stopAnim();q(()=>send(P.turn(on),'TURN '+(on?'on':'off')));setPower(on);toast(on?'Striscia accesa':'Striscia spenta')};
 
 /* ---------- Controlli riutilizzabili ---------- */
-const IDS=['c1','c2','bri','style','spd','dir','fxbri','fxspd','fxdir','pc','pl','pm','ps','tool','cnt','slot','thr','ca','cb','ang','bands','per','cbri','fast','where','step'];
+const IDS=['c1','c2','bri','style','spd','dir','fxbri','fxspd','fxdir','pc','pl','pm','ps','tool','cnt','slot','thr','ca','cb','ang','bands','per','cbri','fast','where','step','txt','scroll','bgoff','pix'];
 for(const id of IDS){const v=store.get(id,null);if(v!==null&&$(id))$(id).value=v}
 const remember=()=>{for(const id of IDS)store.set(id,$(id).value)};
 const set=(id,v)=>{$(id).value=v;$(id).dispatchEvent(new Event('input'))};
@@ -596,6 +614,7 @@ const swAll=[sw1,sw2,sheetSw];
 
 /* ---------- Mappa con la fotocamera ---------- */
 const BLACK='k',WHITE=[255,255,255],K=[0,0,0];
+const optsFor=d=>{const o=opts();if(d&&d.len)o.per=d.len(o)*o.step;return o};
 const cycN=o=>Math.max(2,Math.min(255,Math.round(o.per/(+$('step').value||1))));
 let cycT0=0,cycTimer=0,cycPending=false;
 const savedMode=()=>$('where').value==='ctl'&&cur&&cur.anim&&!anim;
@@ -722,11 +741,49 @@ function geom(){if(G)return G;const n=cells.length,ok=mapOk(),raw=ok?map.pts.map
   const xs=raw.map(p=>p[0]),ys=raw.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),sp=Math.max(x1-x0,y1-y0)||1,cx=(x0+x1)/2,cy=(y0+y1)/2;
   const pts=raw.map(([x,y],i)=>{x=(x-cx)/sp*2;y=(y-cy)/sp*2;return{x,y,i:n>1?i/(n-1):0,id:i,a:fr(Math.atan2(y,x)/(2*Math.PI))}});
   const rm=Math.max(...pts.map(p=>Math.hypot(p.x,p.y)))||1;pts.forEach(p=>p.r=Math.hypot(p.x,p.y)/rm);
-  G={pts,ok,key:''};return G}
-function opts(){const o={A:rgb($('ca').value),B:rgb($('cb').value),th:+$('ang').value,n:+$('bands').value,per:+$('per').value,bri:+$('cbri').value},g=geom(),k=o.th+'';
+  const X=pts.map(p=>p.x),Y=pts.map(p=>p.y),bb={x0:Math.min(...X),x1:Math.max(...X),y0:Math.min(...Y),y1:Math.max(...Y)};
+  /* u da sinistra a destra, v dal basso verso l'alto (0..1); senza mappa v segue la striscia */
+  pts.forEach(p=>{p.u=ok&&bb.x1>bb.x0?(p.x-bb.x0)/(bb.x1-bb.x0):.5;p.v=ok&&bb.y1>bb.y0?(p.y-bb.y0)/(bb.y1-bb.y0):p.i});
+  G={pts,ok,key:'',bb};return G}
+function opts(){const o={A:rgb($('ca').value),B:rgb($('cb').value),th:+$('ang').value,n:+$('bands').value,per:+$('per').value,bri:+$('cbri').value,step:+$('step').value||1,txt:$('txt').value,scroll:$('scroll').value,bgOff:$('bgoff').value==='1',pix:$('pix').value},g=geom(),k=o.th+'';
   if(g.key!==k){const c=Math.cos(o.th*Math.PI/180),s=Math.sin(o.th*Math.PI/180),d=g.pts.map(p=>g.ok?p.x*c+p.y*s:(o.th>90&&o.th<=270?1-p.i:p.i)),lo=Math.min(...d),hi=Math.max(...d);
     g.pts.forEach((p,i)=>p.s=hi>lo?(d[i]-lo)/(hi-lo):0);g.key=k}
   return o}
+/* ---------- Testo e immagini pixelate ---------- */
+/* carattere 5x7: 5 colonne, bit 0 = riga in alto */
+const FONT={A:[124,18,17,18,124],B:[127,73,73,73,54],C:[62,65,65,65,34],D:[127,65,65,34,28],E:[127,73,73,73,65],F:[127,9,9,9,1],G:[62,65,73,73,122],
+  H:[127,8,8,8,127],I:[65,127,65],J:[32,64,65,63,1],K:[127,8,20,34,65],L:[127,64,64,64,64],M:[127,2,28,2,127],N:[127,4,8,16,127],O:[62,65,65,65,62],
+  P:[127,9,9,9,6],Q:[62,65,81,33,94],R:[127,9,25,41,70],S:[38,73,73,73,50],T:[1,1,127,1,1],U:[63,64,64,64,63],V:[31,32,64,32,31],W:[63,64,56,64,63],
+  X:[99,20,8,20,99],Y:[3,4,120,4,3],Z:[97,89,73,77,67],0:[62,81,73,69,62],1:[66,127,64],2:[114,73,73,73,70],3:[33,65,73,77,51],4:[24,20,18,127,16],
+  5:[39,69,69,69,57],6:[60,74,73,73,49],7:[65,33,17,9,7],8:[54,73,73,73,54],9:[70,73,73,41,30],' ':[0,0,0],'!':[95],'?':[2,1,89,9,6],'.':[96,96],
+  ',':[80,48],'-':[8,8,8,8],'+':[8,8,62,8,8],"'":[3],':':[54,54],'♥':[12,30,60,30,12],'*':[42,28,127,28,42]};
+const PIXSETS={
+  'Cuore':['........','.##..##.','########','########','.######.','..####..','...##...','........'],
+  'Faccina':['..####..','.#....#.','#.#..#.#','#......#','#.#..#.#','#..##..#','.#....#.','..####..'],
+  'Stella':['...##...','...##...','########','.######.','..####..','.##..##.','.#....#.','........'],
+  'Albero':['...##...','..####..','.######.','..####..','.######.','########','...##...','...##...'],
+  'Fiocco':['#..#..#.','.#.#.#..','..###...','#######.','..###...','.#.#.#..','#..#..#.','........'],
+  'Regalo':['..#..#..','...##...','########','#..##..#','########','#..##..#','#..##..#','########'],
+  'Pupazzo':['..###...','..###...','...#....','.#####..','#######.','#######.','.#####..','........'],
+  'Vuota':['........','........','........','........','........','........','........','........']};
+const pixDefault=PIXSETS['Cuore'].join('');
+/* bitmap {w,h,on(x,y)} del testo (in fila se orizzontale, una lettera sotto l'altra se verticale) o dell'immagine 8x8 */
+function textBitmap(t,vert){const ch=[...(t||' ').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')].map(c=>FONT[c]||FONT['?']);
+  if(vert){const w=5,h=ch.length*8;return{w,h,on:(x,y)=>{const c=ch[Math.floor(y/8)],r=y%8;if(!c||r>6)return false;const o=Math.floor((5-c.length)/2),col=c[x-o];return !!(col&&(col>>r)&1)}}}
+  const cols=[];ch.forEach((c,i)=>{if(i)cols.push(0);cols.push(...c)});return{w:cols.length,h:7,on:(x,y)=>!!((cols[x]>>y)&1)}}
+function pixBitmap(s){s=(s&&s.length===64)?s:pixDefault;return{w:8,h:8,on:(x,y)=>s[y*8+x]==='#'}}
+/* disposizione del bitmap sull'albero: celle quadrate; orizzontale = altezza piena e scorre da destra a sinistra,
+   verticale = larghezza piena e sale dal basso; len = numero di passi per un giro completo */
+const scrollCache={key:'',v:null};
+function scrollCtx(kind,o){const g=geom(),key=kind+'|'+(kind==='t'?o.txt:o.pix)+'|'+o.scroll+'|'+g.pts.length+'|'+g.ok;if(scrollCache.key===key)return scrollCache.v;
+  const vert=o.scroll==='v',bm=kind==='t'?textBitmap(o.txt,vert):pixBitmap(o.pix),{x0,x1,y0,y1}=g.bb,W=x1-x0,H=y1-y0;let v;
+  if(!vert){const cell=H>1e-6?H/bm.h:(W||1)/Math.max(8,bm.w),vis=Math.max(1,Math.ceil((W||cell)/cell)),off=H>1e-6?0:Math.floor(bm.h/2);
+    v={len:bm.w+vis,at:(p,k)=>{const row=H>1e-6?Math.min(bm.h-1,Math.floor((y1-p.y)/cell)):off,x=Math.floor((p.x-x0)/cell)+k-vis;return x>=0&&x<bm.w&&bm.on(x,row)}}}
+  else{const span=H>1e-6?W:(W||1),cell=span>1e-6?span/bm.w:1,vis=Math.max(1,Math.ceil((H>1e-6?H:span)/cell));
+    v={len:bm.h+vis,at:(p,k)=>{const col=Math.min(bm.w-1,Math.floor((p.x-x0)/cell)),y=Math.floor(H>1e-6?(y1-p.y)/cell:(p.x-x0)/cell)+k-vis;return y>=0&&y<bm.h&&bm.on(col,y)}}}
+  scrollCache.key=key;scrollCache.v=v;return v}
+const scrollF=kind=>(p,t,o)=>{const c=scrollCtx(kind,o),k=Math.floor(t/o.step+1e-6)%c.len;return c.at(p,k)?o.A:(o.bgOff?K:o.B)};
+const XMAS=[[255,0,0],[0,200,0],[255,170,0],[0,60,255],[255,255,255]];
 const DS=[
   {n:'Sfumatura',f:(p,t,o)=>mixc(o.A,o.B,qz(p.s,o.n))},
   {n:'Arcobaleno',f:(p,t,o)=>hsv(qz(p.s,o.n)*.85)},
@@ -739,7 +796,14 @@ const DS=[
   {n:'Radar',anim:1,f:(p,t,o)=>fr(p.a-t/o.per)<1/o.n?o.A:o.B},
   {n:'Cerchi',anim:1,f:(p,t,o)=>Math.floor(fr(p.r-t/o.per)*o.n)%2?o.B:o.A},
   {n:'Riempi e svuota',anim:1,f:(p,t,o)=>{const k=fr(t/o.per)*2;return k<1?(p.s<k?o.A:o.B):(p.s<k-1?o.B:o.A)}},
-  {n:'Pioggia di luci',anim:1,f:(p,t,o)=>fr(t/o.per*2+hash(p.id+.5))<.12?o.A:o.B}
+  {n:'Pioggia di luci',anim:1,f:(p,t,o)=>fr(t/o.per*2+hash(p.id+.5))<.12?o.A:o.B},
+  {n:'Testo',anim:1,len:o=>scrollCtx('t',o).len,f:scrollF('t')},
+  {n:'Immagine',anim:1,len:o=>scrollCtx('i',o).len,f:scrollF('i')},
+  {n:'Neve che cade',anim:1,f:(p,t,o)=>{const c=Math.floor(p.u*o.n*1.5),y=1-fr(hash(c+.37)+t/o.per);return Math.abs(p.v-y)<.08||Math.abs(p.v-y+1)<.08?o.A:o.B}},
+  {n:'Ghirlanda a spirale',anim:1,f:(p,t,o)=>fr(p.v*o.n/2+p.u*.8-t/o.per)<.35?o.A:o.B},
+  {n:'Stella sulla punta',anim:1,f:(p,t,o)=>p.v>.86?(fr(t/o.per*2)<.5?o.A:WHITE):(hash(p.id*1.7+Math.floor(t/o.per*o.n))<.12?WHITE:o.B)},
+  {n:'Luci di Natale',anim:1,f:(p,t,o)=>XMAS[(Math.floor(hash(p.id+.7)*5)+Math.floor(t/o.per*o.n))%5]},
+  {n:'Fuochi d\'artificio',anim:1,f:(p,t,o)=>{const q=t/o.per*2,k=Math.floor(q),ph=fr(q),cx=.2+.6*hash(k+.11),cy=.35+.5*hash(k+.53),d=Math.hypot(p.u-cx,p.v-cy);return Math.abs(d-ph*.55)<.07?hsv(hash(k+.29)):o.B}}
 ];
 DS.forEach((d,i)=>d.id=i);
 $('dsS').innerHTML=DS.filter(d=>!d.anim).map(d=>`<button type="button" data-d="${d.id}" aria-pressed="false">${d.n}</button>`).join('');
@@ -785,7 +849,7 @@ async function streamStep(a,o,sp){const now=performance.now(),I=Math.max(60,sp.f
   if(ok){sp.ft=sp.ft*.7+d*.3;sp.last=show;sp.nf++}else{sp.errs++;sp.last=0;sent=Array(tg.length).fill(null);/* fotogramma forse arrivato a metà: il prossimo va rimandato intero */await sleep(150)}}
 async function loop(){looping=true;quietAcks=true;const st=$('chStat');stats={leds:0,t:performance.now()};let lastUi=performance.now();
   const sp={ft:300,last:0,nf:0,errs:0};
-  try{while(anim){const a=anim,o=opts();
+  try{while(anim){const a=anim,o=optsFor(a.d);
     if(!cCmd){st.textContent='Anteprima: connetti la striscia per inviare il disegno.';break}
     if(a.d.anim&&bulkState>=0&&cCol){await streamStep(a,o,sp);
       const now=performance.now();if(now-lastUi>1000&&anim===a){preview('paint');
@@ -804,7 +868,7 @@ async function loop(){looping=true;quietAcks=true;const st=$('chStat');stats={le
     const now=performance.now();if(now-lastUi>500){lastUi=now;preview('paint');const sec=Math.max(.5,(now-stats.t)/1000);
       st.textContent=`${a.d.n}: ${Math.round(stats.leds/sec)} LED aggiornati al secondo`+(bulkState===1?', invio in blocco attivo.':'.')}}}
   finally{looping=false;quietAcks=mapping;preview('paint');if(!anim&&!mapping)keepAwake(false)}}
-function drawPrev(){raf=0;if(!pv.clientWidth)return;const g=geom(),o=opts(),d=cur||DS[6],xs=g.pts.map(p=>p.x),ys=g.pts.map(p=>p.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+function drawPrev(){raf=0;if(!pv.clientWidth)return;const d=cur||DS[6],g=geom(),o=optsFor(d),xs=g.pts.map(p=>p.x),ys=g.pts.map(p=>p.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
   const asp=Math.min(3,Math.max(.6,(x1-x0+.15)/(y1-y0+.15))),{c,W:Wd,H}=fit(pv,asp),pad=16,k=Math.min((Wd-2*pad)/((x1-x0)||1),(H-2*pad)/((y1-y0)||1)),ox=(Wd-(x1-x0)*k)/2,oy=(H-(y1-y0)*k)/2;
   c.fillStyle='#07080a';c.fillRect(0,0,Wd,H);
   let t=d.anim?(performance.now()-(anim&&anim.d===d?anim.t0:cycT0))/1000:0;if(d.anim&&!anim&&$('where').value==='ctl'){const N=cycN(o),k=Math.floor(t/(+$('step').value||1))%N;t=k*o.per/N}const tg=frame(d,t,o);
@@ -815,7 +879,16 @@ function drawPrev(){raf=0;if(!pv.clientWidth)return;const g=geom(),o=opts(),d=cu
   if(d.anim&&view==='show'&&sub==='ch')raf=requestAnimationFrame(drawPrev)}
 function kickPrev(){if(raf)cancelAnimationFrame(raf);raf=0;drawPrev()}
 document.querySelectorAll('#dsS,#dsA').forEach(el=>el.onclick=e=>{const b=e.target.closest('button');if(b)startDesign(DS[+b.dataset.d])});
-for(const id of ['ca','cb','ang','bands','per','cbri','step'])$(id).addEventListener('input',()=>{labels();remember();syncChips();kickPrev();if(anim&&!looping)loop();if(savedMode()){clearTimeout(cycTimer);cycTimer=setTimeout(uploadCycle,800)}});
+const chChanged=()=>{labels();remember();syncChips();kickPrev();if(anim&&!looping)loop();if(savedMode()){clearTimeout(cycTimer);cycTimer=setTimeout(uploadCycle,800)}};
+for(const id of ['ca','cb','ang','bands','per','cbri','step','txt'])$(id).addEventListener('input',chChanged);
+seg($('scrollSeg'),$('scroll'),chChanged);seg($('bgSeg'),$('bgoff'),chChanged);
+if($('pix').value.length!==64)$('pix').value=pixDefault;
+$('pxSets').innerHTML=Object.keys(PIXSETS).map(k=>`<button type="button" data-k="${k}">${k}</button>`).join('');
+$('pxGrid').innerHTML=[...Array(64)].map((_,i)=>`<button type="button" data-i="${i}" aria-label="Casella ${i%8+1}, riga ${Math.floor(i/8)+1}"></button>`).join('');
+const markPix=()=>{const s=$('pix').value;$('pxGrid').style.setProperty('--pxc',$('ca').value);$('pxGrid').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(s[i]==='#')))};
+$('pxSets').onclick=e=>{const b=e.target.closest('button');if(!b)return;buzz();$('pix').value=PIXSETS[b.dataset.k].join('');markPix();chChanged()};
+$('pxGrid').onclick=e=>{const b=e.target.closest('button');if(!b)return;buzz(5);const i=+b.dataset.i,s=$('pix').value;$('pix').value=s.slice(0,i)+(s[i]==='#'?'.':'#')+s.slice(i+1);markPix();chChanged()};
+$('ca').addEventListener('input',markPix);markPix();
 for(const id of ['slot','thr'])$(id).addEventListener('input',()=>{labels();remember()});
 $('bStopCh').onclick=()=>{buzz();stopAnim()};
 seg($('fastSeg'),$('fast'),remember);
@@ -887,7 +960,7 @@ async function saveCycle(d,o,N,dur,tag){const pk=[],tr=[];
 function startSaved(d){buzz();stopAnim();cur=d;lastDs=d;mode='paint';fxId=null;markFx();markDs();cycT0=performance.now();kickPrev();if(!power)setPower(true);uploadCycle()}
 function uploadCycle(){clearTimeout(cycTimer);const d=cur,st=$('chStat');if(!d||!d.anim)return;
   if(!cCmd){cycPending=true;st.textContent='Anteprima: connetti la striscia per salvare la coreografia sul controller.';return}cycPending=false;
-  const o=opts(),N=cycN(o),dur=+$('step').value||1;st.textContent=`${d.n}: salvo ${N} scene sul controller…`;
+  const o=optsFor(d),N=cycN(o),dur=+$('step').value||1;st.textContent=`${d.n}: salvo ${N} scene sul controller…`;
   q(async()=>{if(cur!==d)return;quietAcks=true;let err;try{err=await saveCycle(d,o,N,dur,'Coreografia')}finally{quietAcks=mapping}if(cur!==d)return;
     st.textContent=err?`${d.n}: non salvata (${err}).`:`${d.n}: salvata sul controller, ${N} scene con cambio ogni ${dur} s. Gira da sola anche ad app chiusa.`;
     if(err)toast('Coreografia non salvata: guarda il registro',1);else toast('Coreografia salvata sulla striscia')})}
@@ -897,7 +970,7 @@ function uploadCycle(){clearTimeout(cycTimer);const d=cur,st=$('chStat');if(!d||
 let lastDs=null;
 $('bTestDraw').onclick=()=>{const d=(cur&&cur.anim)?cur:(lastDs&&lastDs.anim?lastDs:DS.find(x=>x.n==='Onde'));if(!lab())return;
   const N=num('tPlN',2,255),u=+$('tPlUnit').value||1,sec=Math.max(0,+$('tPlDur').value||0),dur=Math.min(65535,Math.round(sec*u));
-  q(async()=>{const o=opts(),err=await saveCycle(d,o,N,dur,'PROVA 6');if(err){toast('Ciclo non salvato: guarda il registro',1);return}
+  q(async()=>{const o=optsFor(d),err=await saveCycle(d,o,N,dur,'PROVA 6');if(err){toast('Ciclo non salvato: guarda il registro',1);return}
     mode='fx';preview('fx');
     toast(`Ciclo di ${N} disegni avviato: guarda se "${d.n}" scorre da sola`)})};
 
