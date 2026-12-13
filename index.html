@@ -552,6 +552,15 @@ input[type=number]{min-height:42px;width:96px;border:1.5px solid var(--line);bor
           </div>
 
           <div class="field">
+            <div class="lab"><span>Modalità Scan</span></div>
+            <div class="seg" id="scanModeSeg">
+              <button type="button" data-v="1" aria-pressed="true">Classico (1 LED)</button>
+              <button type="button" data-v="3" aria-pressed="false">Rapido RGB (3×)</button>
+            </div>
+            <p class="hint" id="scanModeHint">Classico: massima precisione (-30% tempo rispetto a prima).</p>
+          </div>
+
+          <div class="field">
             <div class="lab"><span>Soglia rilevamento (live AR)</span><span class="val" id="vThr">30</span></div>
             <input type="range" id="thr" min="8" max="90" value="30" aria-label="Soglia di rilevamento">
           </div>
@@ -570,7 +579,16 @@ input[type=number]{min-height:42px;width:96px;border:1.5px solid var(--line);bor
         </div>
 
         <div class="card">
-          <h3>Modifica punti &amp; Backup</h3>
+          <h3>Ottimizzazione 3D &amp; Modifica</h3>
+          <div class="field">
+            <div class="lab"><span>Ricostruzione 3D Smart</span></div>
+            <div class="seg" id="opt3dSeg">
+              <button type="button" data-v="off" aria-pressed="false">Off</button>
+              <button type="button" data-v="normal" aria-pressed="true">Normale</button>
+              <button type="button" data-v="strong" aria-pressed="false">Forte</button>
+            </div>
+            <p class="hint" id="opt3dInfo">Risolve i LED visti su più lati, allinea le altezze e rimuove i riflessi.</p>
+          </div>
           <div class="row">
             <button type="button" class="btn" id="bIdent">Illumina selezionato</button>
             <button type="button" class="btn" id="bInterp">Ricalcola stimati</button>
@@ -581,6 +599,7 @@ input[type=number]{min-height:42px;width:96px;border:1.5px solid var(--line);bor
           </div>
           <textarea id="mapTxt" hidden placeholder="Incolla qui una mappa JSON esportata in precedenza, poi tocca Importa mappa"></textarea>
         </div>
+        <input type="hidden" id="scanMode" value="1"><input type="hidden" id="opt3d" value="normal">
       </div>
     </div>
   </section>
@@ -779,7 +798,7 @@ function setPower(on){power=on;store.set('power',on);$('bPower').setAttribute('a
 $('bPower').onclick=()=>{buzz(15);const on=!power;if(!on)stopAnim();q(()=>send(P.turn(on),'TURN '+(on?'on':'off')));setPower(on);toast(on?'Striscia accesa':'Striscia spenta')};
 
 /* ---------- Controlli riutilizzabili ---------- */
-const IDS=['c1','c2','bri','style','spd','dir','fxbri','fxspd','fxdir','pc','pl','pm','ps','tool','cnt','slot','thr','ca','cb','ang','bands','per','cbri','fast','where','step','txt','scroll','bgoff','pix','around'];
+const IDS=['c1','c2','bri','style','spd','dir','fxbri','fxspd','fxdir','pc','pl','pm','ps','tool','cnt','slot','thr','ca','cb','ang','bands','per','cbri','fast','where','step','txt','scroll','bgoff','pix','around','scanMode','opt3d'];
 for(const id of IDS){const v=store.get(id,null);if(v!==null&&$(id))$(id).value=v}
 const remember=()=>{for(const id of IDS)store.set(id,$(id).value)};
 const set=(id,v)=>{$(id).value=v;$(id).dispatchEvent(new Event('input'))};
@@ -1012,16 +1031,46 @@ function updateCompassUI(){
   const el=$('mapInfo');
   if(!map){el.textContent='Nessuna mappa salvata: le coreografie seguono l\'ordine lineare lungo il filo.';return}
   const c=f=>map.pts.filter(p=>p&&p[2]===f).length;
-  el.textContent=`Fronte: ${c('f')} trovati, ${c('i')} stimati, ${c('m')} a mano.`+(mapOk()?(sel>=0?` Selezionato: LED ${sel}.`:''):' Numero LED diverso da quello configurato.');
+  const t3=geom().t3;
+  const optTxt=t3&&t3.stats?` · Smart 3D: ${t3.stats.resolvedFB+t3.stats.resolvedRL} disambiguati, ${t3.stats.outliers} picchi puliti`:'';
+  el.textContent=`Fronte: ${c('f')} trovati, ${c('i')} stimati, ${c('m')} a mano.`+(mapOk()?(sel>=0?` Selezionato: LED ${sel}.`:''):' Numero LED diverso da quello configurato.')+optTxt;
+  if($('opt3dInfo')){
+    if(!t3)$('opt3dInfo').textContent='Scansiona almeno il lato Davanti per attivare la ricostruzione 3D.';
+    else if($('opt3d').value==='off')$('opt3dInfo').textContent='Ottimizzatore spento: fusione grezza (i LED su due lati possono schiacciarsi al centro).';
+    else if(t3.stats)$('opt3dInfo').textContent=`Attivo (${$('opt3d').value==='strong'?'Forte':'Normale'}): ${t3.stats.alignedSides} lati allineati · ${t3.stats.resolvedFB+t3.stats.resolvedRL} LED multi-lato disambiguati · ${t3.stats.outliers} outlier corretti.`;
+  }
 }
-function grab(src){const w=320,h=Math.max(1,Math.round(320*(src.videoHeight||720)/(src.videoWidth||1280)));work.width=w;work.height=h;wctx.drawImage(src,0,0,w,h);
-  const d=wctx.getImageData(0,0,w,h).data,L=new Float32Array(w*h);for(let i=0,j=0;i<L.length;i++,j+=4)L[i]=d[j]*.3+d[j+1]*.59+d[j+2]*.11;return{L,w,h}}
-function avg(fs){const L=new Float32Array(fs[0].L.length);for(const f of fs)for(let i=0;i<L.length;i++)L[i]+=f.L[i]/fs.length;return{L,w:fs[0].w,h:fs[0].h}}
-function detect(f,ref){const thr=+$('thr').value,{w,h}=f;let m=0,mi=-1;
-  for(let i=0;i<f.L.length;i++){const v=f.L[i]-ref.L[i];if(v>m){m=v;mi=i}}
-  if(m<thr)return null;const mx=mi%w,my=(mi/w)|0;let sx=0,sy=0,sw=0;
-  for(let y=Math.max(0,my-12);y<=Math.min(h-1,my+12);y++)for(let x=Math.max(0,mx-12);x<=Math.min(w-1,mx+12);x++){const v=f.L[y*w+x]-ref.L[y*w+x];if(v>m*.5){sx+=x*v;sy+=y*v;sw+=v}}
-  return[(sx/sw+.5)/w,(sy/sw+.5)/h,'f']}
+function grab(src,needRGB){const w=320,h=Math.max(1,Math.round(320*(src.videoHeight||720)/(src.videoWidth||1280)));work.width=w;work.height=h;wctx.drawImage(src,0,0,w,h);
+  const d=wctx.getImageData(0,0,w,h).data,L=new Float32Array(w*h);
+  if(!needRGB){for(let i=0,j=0;i<L.length;i++,j+=4)L[i]=d[j]*.3+d[j+1]*.59+d[j+2]*.11;return{L,w,h}}
+  const R=new Float32Array(w*h),G2=new Float32Array(w*h),B=new Float32Array(w*h);
+  for(let i=0,j=0;i<L.length;i++,j+=4){R[i]=d[j];G2[i]=d[j+1];B[i]=d[j+2];L[i]=d[j]*.3+d[j+1]*.59+d[j+2]*.11}
+  return{L,R,G:G2,B,w,h}}
+function avg(fs){const out={L:new Float32Array(fs[0].L.length),w:fs[0].w,h:fs[0].h},hasRGB=!!fs[0].R;
+  if(hasRGB){out.R=new Float32Array(out.L.length);out.G=new Float32Array(out.L.length);out.B=new Float32Array(out.L.length)}
+  for(const f of fs)for(let i=0;i<out.L.length;i++){out.L[i]+=f.L[i]/fs.length;if(hasRGB){out.R[i]+=f.R[i]/fs.length;out.G[i]+=f.G[i]/fs.length;out.B[i]+=f.B[i]/fs.length}}
+  return out}
+function detectDiff(diff,w,h,thr){let m=0,mi=-1;
+  for(let i=0;i<diff.length;i++)if(diff[i]>m){m=diff[i];mi=i}
+  if(m<thr)return null;const mx=mi%w,my=(mi/w)|0;let sx=0,sy=0,sw=0,eIn=0,eOut=0;
+  for(let y=Math.max(0,my-12);y<=Math.min(h-1,my+12);y++)for(let x=Math.max(0,mx-12);x<=Math.min(w-1,mx+12);x++){
+    const v=diff[y*w+x];if(v<=0)continue;const d2=(x-mx)*(x-mx)+(y-my)*(y-my);
+    if(d2<=9)eIn+=v;else eOut+=v;if(v>m*.5){sx+=x*v;sy+=y*v;sw+=v}}
+  if(!sw)return null;
+  const sharp=eIn/(eIn+eOut+1),contrast=Math.min(1,m/Math.max(thr*3.5,90)),q=Math.max(.05,Math.min(1,.55*contrast+.45*sharp));
+  return[(sx/sw+.5)/w,(sy/sw+.5)/h,'f',+q.toFixed(3)]}
+function detect(f,ref){const thr=+$('thr').value,diff=new Float32Array(f.L.length);
+  for(let i=0;i<diff.length;i++)diff[i]=f.L[i]-ref.L[i];return detectDiff(diff,f.w,f.h,thr)}
+function detectRGB(f,ref,ch){const thr=+$('thr').value*.85,diff=new Float32Array(f.L.length);
+  for(let i=0;i<diff.length;i++){const dr=f.R[i]-ref.R[i],dg=f.G[i]-ref.G[i],db=f.B[i]-ref.B[i];
+    diff[i]=ch===0?dr-.55*Math.max(0,dg,db):ch===1?dg-.55*Math.max(0,dr,db):db-.55*Math.max(0,dr,dg)}
+  return detectDiff(diff,f.w,f.h,thr)}
+function updateRef(ref,f,pts){const {w,h}=f;
+  for(let i=0;i<ref.L.length;i++){
+    if(pts){const x=i%w,y=(i/w)|0;let near=false;for(const p of pts){if(!p)continue;const dx=x-p[0]*w,dy=y-p[1]*h;if(dx*dx+dy*dy<484){near=true;break}}if(near)continue}
+    ref.L[i]=ref.L[i]*.94+f.L[i]*.06;
+    if(ref.R&&f.R){ref.R[i]=ref.R[i]*.94+f.R[i]*.06;ref.G[i]=ref.G[i]*.94+f.G[i]*.06;ref.B[i]=ref.B[i]*.94+f.B[i]*.06}
+  }}
 function snap(src){const c=document.createElement('canvas');c.width=380;c.height=Math.round(380*src.videoHeight/src.videoWidth);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.62)}
 
 async function camOn(){
@@ -1041,24 +1090,44 @@ const ledOn=i=>send(P.dood(i,2,100,WHITE,100),'',true),ledOff=i=>send(P.dood(i,2
 async function prepare(){stopAnim();mapping=true;$('bStopMap').hidden=false;quietAcks=true;abortMap=false;drawing=false;keepAwake(true);await enterDraw();await send(P.fill(cells.length,2,100,K,100),'',true);await sleep(500)}
 function done(){mapping=false;$('bStopMap').hidden=true;quietAcks=false;prog(0);if(!anim)keepAwake(false)}
 
+const ledRgb=(i,rgbC)=>send(P.dood(i,2,100,rgbC,55),'',true);
 let liveTmp=null;
 async function liveMap(side){
   if(!cCmd){camMsg('Prima connetti la striscia.',1);return}
   if(side!=='f'&&!mapOk()){camMsg('Scansiona prima il lato Davanti con lo stesso numero di LED.',1);return}
   if(!await camOn())return;
+  const rgbMode=$('scanMode').value==='3';
   q(async()=>{const n=cells.length,slot=+$('slot').value;
     try{await prepare();camMsg('Misuro la stanza al buio…');await sleep(300);await exposure(true);
-      const fr=[];for(let k=0;k<3;k++){fr.push(grab(cam));await sleep(80)}
+      const fr=[];for(let k=0;k<3;k++){fr.push(grab(cam,rgbMode));await sleep(80)}
       const ref=avg(fr),img=snap(cam),aspect=cam.videoWidth/cam.videoHeight;
       liveTmp={pts:[],aspect,side,curIdx:-1};
-      for(let i=0;i<n&&!abortMap;i++){
-        if(i)await ledOff(i-1);
-        await ledOn(i);await sleep(slot*.7);
-        liveTmp.pts[i]=detect(grab(cam),ref);liveTmp.curIdx=i;
-        await sleep(slot*.3);prog((i+1)/n);camMsg(`Lato ${SIDES[side]}: LED ${i+1} di ${n}…`);
-        if(i%2===0)drawScanCanvas();
+      if(rgbMode){
+        const step=Math.ceil(n/3),RGBC=[[255,0,0],[0,255,0],[0,0,255]];let prev=[];
+        for(let k=0;k<step&&!abortMap;k++){
+          for(const idx of prev)await ledOff(idx);
+          const curTrip=[k,k+step,k+2*step].filter(idx=>idx<n);
+          for(let c=0;c<curTrip.length;c++)await ledRgb(curTrip[c],RGBC[c]);
+          await sleep(Math.max(175,slot*.82));
+          const f=grab(cam,true),det=[];
+          for(let c=0;c<curTrip.length;c++){const pt=detectRGB(f,ref,c);liveTmp.pts[curTrip[c]]=pt;det.push(pt)}
+          updateRef(ref,f,det);liveTmp.curIdx=curTrip[curTrip.length-1];prev=curTrip;
+          prog((k+1)/step);camMsg(`Scan RGB ${SIDES[side]}: ${Math.min(n,(k+1)*3)}/${n} LED…`);
+          drawScanCanvas();
+        }
+        for(const idx of prev)await ledOff(idx);
+      } else {
+        for(let i=0;i<n&&!abortMap;i++){
+          if(i)await ledOff(i-1);
+          await ledOn(i);await sleep(Math.max(110,slot*.72));
+          const f=grab(cam,false),pt=detect(f,ref);
+          liveTmp.pts[i]=pt;liveTmp.curIdx=i;updateRef(ref,f,[pt]);
+          prog((i+1)/n);camMsg(`Lato ${SIDES[side]}: LED ${i+1} di ${n}…`);
+          if(i%2===0)drawScanCanvas();
+        }
+        await ledOff(n-1);
       }
-      await ledOff(n-1);await exposure(false);
+      await exposure(false);
       if(abortMap){liveTmp=null;camMsg('Scansione interrotta.');drawScanCanvas();return}
       const pts=liveTmp.pts;liveTmp=null;
       if(side!=='f')saveSide(side,pts,aspect,img);else finish(pts,aspect,img);
@@ -1110,7 +1179,7 @@ function finish(pts,aspect,img){const n=pts.length,dist=(a,b)=>Math.hypot((a[0]-
 function saveSide(k,pts,aspect,img){const n=pts.length,found=pts.filter(Boolean).length;
   if(!map||!map.pts||map.pts.length!==n){camMsg('Prima serve la mappa Davanti con lo stesso numero di LED.',1);return}
   if(found<2){camMsg(`Da ${SIDES[k]} trovati meno di 2 LED: riduci la soglia o abbassa le luci.`,1);return}
-  map.sides=map.sides||{};map.sides[k]={pts:pts.map(p=>p?[+p[0].toFixed(4),+p[1].toFixed(4)]:null),aspect,img:img||null};
+  map.sides=map.sides||{};map.sides[k]={pts:pts.map(p=>p?(p.length>3?[+p[0].toFixed(4),+p[1].toFixed(4),+p[3].toFixed(3)]:[+p[0].toFixed(4),+p[1].toFixed(4)]):null),aspect,img:img||null};
   saveMap();loadSideImages();buzz(60);camMsg(`Lato ${SIDES[k]} salvato: ${found}/${n} LED.`);toast(`Lato ${SIDES[k]} salvato`)}
 function saveMap(){
   try{localStorage.setItem('ledctl.map',JSON.stringify(map))}
@@ -1123,31 +1192,205 @@ function saveMap(){
   G=null;updateCompassUI();drawScanCanvas();drawPaintMap();kickPrev();
 }
 
-/* ---------- Posizione 3D attorno al tronco ---------- */
-function tree3d(){if(!mapOk())return null;const n=map.pts.length,views=[{k:'f',pts:map.pts.map(p=>p[2]==='i'?null:p),aspect:map.aspect}];
+/* ---------- Posizione 3D attorno al tronco (Smart 3D Solver) ---------- */
+function viterbiSide(known,ev,edgeCoord,hEst,R,switchW){
+  const m=known.length,res={};if(!m)return res;
+  const bp=new Uint8Array(m);
+  let dpP=ev[known[0]],dpM=-ev[known[0]];
+  for(let k=1;k<m;k++){
+    const i=known[k],pi=known[k-1],gap=Math.max(1,i-pi);
+    const rh=R((hEst[i]+hEst[pi])*.5)||.3,edge=Math.min(1,Math.abs((edgeCoord[i]+edgeCoord[pi])*.5)/rh);
+    const pen=switchW*(1-.85*edge)/Math.max(1,gap*.65);
+    const e=ev[i],fromPP=dpP,fromMP=dpM-pen,fromMM=dpM,fromPM=dpP-pen;
+    let b=0;
+    if(fromPP>=fromMP){dpP=fromPP+e}else{dpP=fromMP+e;b|=1}
+    if(fromMM>=fromPM){dpM=fromMM-e}else{dpM=fromPM-e;b|=2}
+    bp[k]=b;
+  }
+  let st=dpP>=dpM?0:1;
+  for(let k=m-1;k>=0;k--){res[known[k]]=st===0?1:-1;if(k>0)st=st===0?(bp[k]&1?1:0):(bp[k]&2?0:1)}
+  return res;
+}
+function tree3d(){
+  if(!mapOk())return null;
+  const n=map.pts.length,opt=$('opt3d')?$('opt3d').value:'normal';
+  const views=[{k:'f',pts:map.pts.map(p=>p&&p[2]!=='i'?p:null),aspect:map.aspect}];
   for(const k of ['r','b','l']){const v=map.sides&&map.sides[k];if(v&&v.pts&&v.pts.length===n)views.push({k,pts:v.pts,aspect:v.aspect||1})}
-  const obs=[...Array(n)].map(()=>({X:[],Z:[],h:[],seen:{}}));
-  for(const v of views){const P=v.pts.map(p=>p&&[p[0]*v.aspect,p[1]]),S=P.filter(Boolean);if(S.length<2)continue;
-    const ys=S.map(p=>p[1]),xs=S.map(p=>p[0]),y0=Math.min(...ys),y1=Math.max(...ys),H=(y1-y0)||1,cx=(Math.min(...xs)+Math.max(...xs))/2;
-    P.forEach((p,i)=>{if(!p)return;const x=(p[0]-cx)/H,o=obs[i];o.h.push((y1-p[1])/H);o.seen[v.k]=1;
-      if(v.k==='f')o.X.push(x);else if(v.k==='b')o.X.push(-x);else if(v.k==='r')o.Z.push(-x);else o.Z.push(x)})}
-  const mean=a=>a.reduce((s,x)=>s+x,0)/a.length,B=10,env=Array(B).fill(0);
-  obs.forEach(o=>{if(!o.h.length)return;const h=mean(o.h),b=Math.max(0,Math.min(B-1,Math.floor(h*B)));for(const c of [...o.X,...o.Z])env[b]=Math.max(env[b],Math.abs(c))});
+  const mean=a=>a.reduce((s,x)=>s+x,0)/a.length;
+  const wmean=(arr,w)=>{let s=0,sw=0;for(let i=0;i<arr.length;i++){s+=arr[i]*w[i];sw+=w[i]}return sw?s/sw:mean(arr)};
+  const med=a=>{if(!a.length)return 0;const s=a.slice().sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
+  const iqr=a=>{if(a.length<4)return 0;const s=a.slice().sort((x,y)=>x-y);return s[Math.floor(s.length*.75)]-s[Math.floor(s.length*.25)]};
+
+  if(opt==='off'){
+    const obs=[...Array(n)].map(()=>({X:[],Z:[],h:[],seen:{}}));
+    for(const v of views){const P=v.pts.map(p=>p&&[p[0]*v.aspect,p[1]]),S=P.filter(Boolean);if(S.length<2)continue;
+      const ys=S.map(p=>p[1]),xs=S.map(p=>p[0]),y0=Math.min(...ys),y1=Math.max(...ys),H=(y1-y0)||1,cx=(Math.min(...xs)+Math.max(...xs))/2;
+      P.forEach((p,i)=>{if(!p)return;const x=(p[0]-cx)/H,o=obs[i];o.h.push((y1-p[1])/H);o.seen[v.k]=1;
+        if(v.k==='f')o.X.push(x);else if(v.k==='b')o.X.push(-x);else if(v.k==='r')o.Z.push(-x);else o.Z.push(x)})}
+    const B=10,env=Array(B).fill(0);
+    obs.forEach(o=>{if(!o.h.length)return;const h=mean(o.h),b=Math.max(0,Math.min(B-1,Math.floor(h*B)));for(const c of [...o.X,...o.Z])env[b]=Math.max(env[b],Math.abs(c))});
+    for(let b=0;b<B;b++)if(!env[b]){let a=b-1,c=b+1;while(a>=0&&!env[a])a--;while(c<B&&!env[c])c++;env[b]=a>=0&&c<B?(env[a]+env[c])/2:a>=0?env[a]:c<B?env[c]:.3}
+    const R=h=>{const f=Math.max(0,Math.min(B-1,h*B-.5)),b=Math.floor(f),w=f-b;return Math.max(.02,env[b]*(1-w)+env[Math.min(B-1,b+1)]*w)};
+    const out=obs.map(o=>{if(!o.h.length)return null;const h=mean(o.h);let X=o.X.length?mean(o.X):null,Z=o.Z.length?mean(o.Z):null;const r=R(h);
+      if(X===null&&Z===null)return null;
+      if(Z===null){X=Math.max(-r,Math.min(r,X));Z=Math.sqrt(Math.max(0,r*r-X*X))*(o.seen.f&&!o.seen.b?1:o.seen.b&&!o.seen.f?-1:0)}
+      else if(X===null){Z=Math.max(-r,Math.min(r,Z));X=Math.sqrt(Math.max(0,r*r-Z*Z))*(o.seen.r&&!o.seen.l?1:o.seen.l&&!o.seen.r?-1:0)}
+      return{h,a:Math.atan2(X,Z),r:Math.hypot(X,Z)}});
+    const known=[];out.forEach((p,i)=>{if(p)known.push(i)});if(!known.length)return null;const only=views.length===1,TAU=2*Math.PI;
+    for(let j=0;j<=known.length;j++){const a=j?known[j-1]:-1,b=j<known.length?known[j]:-1,lo=a<0?0:a+1,hi=b<0?n-1:b-1;if(lo>hi)continue;
+      if(a<0||b<0){const k=a<0?b:a;for(let i=lo;i<=hi;i++)out[i]={...out[k]};continue}
+      const A=out[a],Bp=out[b],up=((Bp.a-A.a)%TAU+TAU)%TAU,dn=up-TAU;let d=Math.abs(up)<=Math.abs(dn)?up:dn;
+      if(only&&hi-lo+1>2){const back=x=>Math.cos(A.a+x/2)<0;d=back(up)&&!back(dn)?up:back(dn)&&!back(up)?dn:d}
+      for(let i=lo;i<=hi;i++){const f=(i-a)/(b-a),h=A.h+(Bp.h-A.h)*f;out[i]={h,a:A.a+d*f,r:R(h)}}}
+    const rm=Math.max(...out.map(p=>p.r))||1;
+    return{mode:only?'stima':views.length+' lati',stats:{resolvedFB:0,resolvedRL:0,outliers:0,alignedSides:1},pts:out.map(p=>({th:((p.a/TAU)%1+1)%1,h:Math.max(0,Math.min(1,p.h)),rad:p.r/rm,X:Math.sin(p.a)*p.r/rm,Z:Math.cos(p.a)*p.r/rm}))};
+  }
+
+  /* 1. Pre-filtro outlier 2D per vista, Riferimento Fronte & Normalizzazione Qualità */
+  const qOf=(p,k)=>{const v=k==='f'?p[3]:p[2];return typeof v==='number'&&isFinite(v)?Math.max(.05,Math.min(1,v)):.6};
+  const clean2d=(pts,asp)=>{
+    const out=pts.slice(),idx=[];out.forEach((p,i)=>{if(p)idx.push(i)});
+    if(idx.length<4)return out;
+    const dist=(a,b)=>Math.hypot((a[0]-b[0])*asp,a[1]-b[1]),ds=[];
+    for(let k=1;k<idx.length;k++)if(idx[k]-idx[k-1]<=2)ds.push(dist(out[idx[k]],out[idx[k-1]]));
+    const md=med(ds);
+    if(md>1e-5)for(let k=1;k<idx.length-1;k++){
+      const a=idx[k-1],p=idx[k],b=idx[k+1];
+      if(!out[a]||!out[p]||!out[b])continue;
+      if(p-a<=2&&b-p<=2&&dist(out[a],out[p])>3.8*md&&dist(out[p],out[b])>3.8*md&&dist(out[a],out[b])<2.5*md){out[p]=null;stats.outliers++}
+    }
+    return out;
+  };
+  const stats={resolvedFB:0,resolvedRL:0,outliers:0,alignedSides:1};
+  const cleanViews=views.map(v=>({...v,pts:clean2d(v.pts,v.aspect)}));
+  const fView=cleanViews[0],fPts=fView.pts.map(p=>p&&[p[0]*fView.aspect,p[1]]),fValid=fPts.filter(Boolean);
+  if(fValid.length<2)return null;
+  const fys=fValid.map(p=>p[1]),fxs=fValid.map(p=>p[0]),fy0=Math.min(...fys),fy1=Math.max(...fys),fH=(fy1-fy0)||1,fcx=(Math.min(...fxs)+Math.max(...fxs))/2;
+  const fHarr=fPts.map(p=>p?(fy1-p[1])/fH:null),fXarr=fPts.map(p=>p?(p[0]-fcx)/fH:null);
+
+  const perView={};
+  for(const v of cleanViews){
+    const raw=v.pts.map(p=>p&&[p[0]*v.aspect,p[1]]),valid=raw.filter(Boolean);if(valid.length<2)continue;
+    const qs=v.pts.filter(Boolean).map(p=>qOf(p,v.k)).sort((a,b)=>a-b);
+    const q90=qs[Math.min(qs.length-1,Math.floor(qs.length*.9))]||1;
+    const ys=valid.map(p=>p[1]),xs=valid.map(p=>p[0]),y0=Math.min(...ys),y1=Math.max(...ys),H=(y1-y0)||1;
+    let cx=(Math.min(...xs)+Math.max(...xs))/2,sy=1/H,h0=y1/H;
+    if(v.k!=='f'){
+      const shared=[];for(let i=0;i<n;i++)if(fHarr[i]!==null&&raw[i])shared.push(i);
+      if(shared.length>=4){
+        const hfS=shared.map(i=>fHarr[i]),yvS=shared.map(i=>-raw[i][1]),iqF=iqr(hfS),iqV=iqr(yvS);
+        const sEst=iqV>1e-4?(iqF/iqV):(1/H);
+        sy=Math.max(.72/H,Math.min(1.38/H,sEst));
+        const dys=shared.map(i=>fHarr[i]-(-raw[i][1])*sy);
+        h0=-med(dys);
+        if(v.k==='b'){const cxs=shared.map(i=>raw[i][0]+fXarr[i]/sy);cx=med(cxs)}
+        stats.alignedSides++;
+      } else {sy=1/H;h0=y1/H;stats.alignedSides++}
+    }
+    const items=[];
+    for(let i=0;i<n;i++){
+      const p=raw[i];if(!p){items.push(null);continue}
+      const x=(p[0]-cx)*sy,h=v.k==='f'?fHarr[i]:(-p[1]*sy-h0);
+      const qn=Math.min(1.25,qOf(v.pts[i],v.k)/q90);
+      items.push({x,h,q:qn});
+    }
+    perView[v.k]=items;
+  }
+
+  /* 2. Raccogli osservazioni grezze & inviluppo radiale */
+  const obs=[...Array(n)].map(()=>({by:{},h:[],hw:[],X:[],Z:[]}));
+  for(const k of Object.keys(perView)){
+    const arr=perView[k];
+    for(let i=0;i<n;i++){
+      const it=arr[i];if(!it)continue;
+      const o=obs[i];o.by[k]=it;o.h.push(it.h);o.hw.push(it.q);
+      if(k==='f')o.X.push(it.x);else if(k==='b')o.X.push(-it.x);else if(k==='r')o.Z.push(-it.x);else o.Z.push(it.x);
+    }
+  }
+  const B=10,env=Array(B).fill(0);
+  obs.forEach(o=>{if(!o.h.length)return;const h=wmean(o.h,o.hw),b=Math.max(0,Math.min(B-1,Math.floor(h*B)));for(const c of [...o.X,...o.Z])env[b]=Math.max(env[b],Math.abs(c))});
   for(let b=0;b<B;b++)if(!env[b]){let a=b-1,c=b+1;while(a>=0&&!env[a])a--;while(c<B&&!env[c])c++;env[b]=a>=0&&c<B?(env[a]+env[c])/2:a>=0?env[a]:c<B?env[c]:.3}
   const R=h=>{const f=Math.max(0,Math.min(B-1,h*B-.5)),b=Math.floor(f),w=f-b;return Math.max(.02,env[b]*(1-w)+env[Math.min(B-1,b+1)]*w)};
-  const out=obs.map(o=>{if(!o.h.length)return null;const h=mean(o.h);let X=o.X.length?mean(o.X):null,Z=o.Z.length?mean(o.Z):null;const r=R(h);
-    if(X===null&&Z===null)return null;
-    if(Z===null){X=Math.max(-r,Math.min(r,X));Z=Math.sqrt(Math.max(0,r*r-X*X))*(o.seen.f&&!o.seen.b?1:o.seen.b&&!o.seen.f?-1:0)}
-    else if(X===null){Z=Math.max(-r,Math.min(r,Z));X=Math.sqrt(Math.max(0,r*r-Z*Z))*(o.seen.r&&!o.seen.l?1:o.seen.l&&!o.seen.r?-1:0)}
-    return{h,a:Math.atan2(X,Z),r:Math.hypot(X,Z)}});
-  const known=[];out.forEach((p,i)=>{if(p)known.push(i)});if(!known.length)return null;const only=views.length===1,TAU=2*Math.PI;
-  for(let j=0;j<=known.length;j++){const a=j?known[j-1]:-1,b=j<known.length?known[j]:-1,lo=a<0?0:a+1,hi=b<0?n-1:b-1;if(lo>hi)continue;
+
+  /* 3. Disambiguazione Viterbi 3D (Front vs Back & Right vs Left) */
+  const known=[];const hEst=Array(n).fill(0),xEst=Array(n).fill(0),zEst=Array(n).fill(0),evZ=Array(n).fill(0),evX=Array(n).fill(0);
+  for(let i=0;i<n;i++){
+    const o=obs[i];if(!o.h.length)continue;known.push(i);
+    hEst[i]=wmean(o.h,o.hw);const rh=R(hEst[i])||.3;
+    xEst[i]=o.X.length?mean(o.X):0;zEst[i]=o.Z.length?mean(o.Z):0;
+    const f=o.by.f,b=o.by.b,r=o.by.r,l=o.by.l;
+    if(f&&!b)evZ[i]+=.75*f.q;else if(b&&!f)evZ[i]-=.75*b.q;else if(f&&b)evZ[i]+=1.5*(f.q-b.q);
+    if(r||l){const zObs=r&&l?(r.q>=l.q?-r.x:l.x):(r?-r.x:l.x),qrl=Math.max(r?r.q:0,l?l.q:0);evZ[i]+=1.2*Math.max(-1,Math.min(1,zObs/rh))*qrl}
+    if(r&&!l)evX[i]+=.75*r.q;else if(l&&!r)evX[i]-=.75*l.q;else if(r&&l)evX[i]+=1.5*(r.q-l.q);
+    if(f||b){const xObs=f&&b?(f.q>=b.q?f.x:-b.x):(f?f.x:-b.x),qfb=Math.max(f?f.q:0,b?b.q:0);evX[i]+=1.2*Math.max(-1,Math.min(1,xObs/rh))*qfb}
+  }
+  if(!known.length)return null;
+  const swW=opt==='strong'?.68:.45;
+  const sideZ=views.length>1?viterbiSide(known,evZ,xEst,hEst,R,swW):{};
+  const sideX=views.length>1?viterbiSide(known,evX,zEst,hEst,R,swW):{};
+
+  /* 4. Fusione pesata usando solo i lati coerenti */
+  const out=Array(n).fill(null);
+  for(const i of known){
+    const o=obs[i],b=o.by,Xs=[],Xw=[],Zs=[],Zw=[],Hs=[],Hw=[];
+    let useF=b.f,useB=b.b,useR=b.r,useL=b.l;
+    if(useF&&useB){
+      if(sideZ[i]>=0){if(useB.q<useF.q*1.15||evZ[i]>=0){useB=null;stats.resolvedFB++}}
+      else{if(useF.q<useB.q*1.15||evZ[i]<0){useF=null;stats.resolvedFB++}}
+    }
+    if(useR&&useL){
+      if(sideX[i]>=0){if(useL.q<useR.q*1.15||evX[i]>=0){useL=null;stats.resolvedRL++}}
+      else{if(useR.q<useL.q*1.15||evX[i]<0){useR=null;stats.resolvedRL++}}
+    }
+    if(useF){Xs.push(useF.x);Xw.push(useF.q);Hs.push(useF.h);Hw.push(useF.q)}
+    if(useB){Xs.push(-useB.x);Xw.push(useB.q);Hs.push(useB.h);Hw.push(useB.q)}
+    if(useR){Zs.push(-useR.x);Zw.push(useR.q);Hs.push(useR.h);Hw.push(useR.q)}
+    if(useL){Zs.push(useL.x);Zw.push(useL.q);Hs.push(useL.h);Hw.push(useL.q)}
+    const h=Hs.length?wmean(Hs,Hw):hEst[i],r=R(h);
+    let X=Xs.length?wmean(Xs,Xw):null,Z=Zs.length?wmean(Zs,Zw):null;
+    if(X===null&&Z===null)continue;
+    if(Z===null){X=Math.max(-r,Math.min(r,X));const sgn=sideZ[i]||(useF&&!useB?1:useB&&!useF?-1:1);Z=Math.sqrt(Math.max(0,r*r-X*X))*sgn}
+    else if(X===null){Z=Math.max(-r,Math.min(r,Z));const sgn=sideX[i]||(useR&&!useL?1:useL&&!useR?-1:1);X=Math.sqrt(Math.max(0,r*r-Z*Z))*sgn}
+    out[i]={h,a:Math.atan2(X,Z),r:Math.hypot(X,Z)};
+  }
+
+  const only=views.length===1,TAU=2*Math.PI;
+  const known2=[];out.forEach((p,i)=>{if(p)known2.push(i)});if(!known2.length)return null;
+  for(let j=0;j<=known2.length;j++){const a=j?known2[j-1]:-1,b=j<known2.length?known2[j]:-1,lo=a<0?0:a+1,hi=b<0?n-1:b-1;if(lo>hi)continue;
     if(a<0||b<0){const k=a<0?b:a;for(let i=lo;i<=hi;i++)out[i]={...out[k]};continue}
     const A=out[a],Bp=out[b],up=((Bp.a-A.a)%TAU+TAU)%TAU,dn=up-TAU;let d=Math.abs(up)<=Math.abs(dn)?up:dn;
     if(only&&hi-lo+1>2){const back=x=>Math.cos(A.a+x/2)<0;d=back(up)&&!back(dn)?up:back(dn)&&!back(up)?dn:d}
     for(let i=lo;i<=hi;i++){const f=(i-a)/(b-a),h=A.h+(Bp.h-A.h)*f;out[i]={h,a:A.a+d*f,r:R(h)}}}
+
+  /* 5. Rimozione Outlier 3D & Smoothing angolare sul cono */
+  const pt3=p=>[Math.sin(p.a)*p.r,Math.cos(p.a)*p.r,p.h];
+  const d3=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+  const ds=[];for(let i=1;i<n;i++)ds.push(d3(pt3(out[i]),pt3(out[i-1])));
+  const dMed=med(ds),kOut=opt==='strong'?2.3:3.0;
+  if(dMed>1e-5){
+    for(let i=1;i<n-1;i++){
+      const pa=pt3(out[i-1]),pp=pt3(out[i]),pb=pt3(out[i+1]);
+      if(d3(pa,pp)>kOut*dMed&&d3(pp,pb)>kOut*dMed&&d3(pa,pb)<2.4*dMed){
+        const A=out[i-1],Bp=out[i+1],up=((Bp.a-A.a)%TAU+TAU)%TAU,dn=up-TAU,da=Math.abs(up)<=Math.abs(dn)?up:dn;
+        const h=(A.h+Bp.h)*.5;out[i]={h,a:A.a+da*.5,r:R(h)};stats.outliers++;
+      }
+    }
+  }
+  if(opt==='strong'){
+    const sAng=(a,b)=>{const u=((b-a)%TAU+TAU)%TAU,d=u-TAU;return Math.abs(u)<=Math.abs(d)?u:d};
+    for(let pass=0;pass<2;pass++){
+      const cp=out.map(p=>({...p}));
+      for(let i=1;i<n-1;i++){
+        const A=cp[i-1],B2=cp[i],C=cp[i+1];
+        const da=(sAng(B2.a,A.a)+sAng(B2.a,C.a))*.22;
+        const h=(A.h+2*B2.h+C.h)/4,r=(A.r+2*B2.r+C.r)/4;
+        out[i]={h,a:B2.a+da,r:r*.7+R(h)*.3};
+      }
+    }
+  }
   const rm=Math.max(...out.map(p=>p.r))||1;
-  return{mode:only?'stima':views.length+' lati',pts:out.map(p=>({th:((p.a/TAU)%1+1)%1,h:Math.max(0,Math.min(1,p.h)),rad:p.r/rm,X:Math.sin(p.a)*p.r/rm,Z:Math.cos(p.a)*p.r/rm}))}}
+  return{mode:only?'stima':views.length+' lati (smart)',stats,pts:out.map(p=>({th:((p.a/TAU)%1+1)%1,h:Math.max(0,Math.min(1,p.h)),rad:p.r/rm,X:Math.sin(p.a)*p.r/rm,Z:Math.cos(p.a)*p.r/rm}))};
+}
 
 function geom(){if(G)return G;const n=cells.length,ok=mapOk(),raw=ok?map.pts.map(p=>[p[0]*map.aspect,-p[1]]):cells.map((_,i)=>[i,0]);
   const xs=raw.map(p=>p[0]),ys=raw.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),sp=Math.max(x1-x0,y1-y0)||1,cx=(x0+x1)/2,cy=(y0+y1)/2;
@@ -1334,15 +1577,18 @@ $('bIdent').onclick=()=>{if(sel<0||!map){camMsg('Tocca prima un LED sulla mappa 
   stopAnim();q(async()=>{await enterDraw();await send(P.dood(i,2,100,WHITE,100),'DOOD LED '+i+' (identifica)');cells[i]=WHITE;paintCell(i);drawPaintMap();sent[i]=null})};
 $('bInterp').onclick=()=>{if(!map)return;map.pts=interp(map.pts);saveMap();toast('Punti stimati ricalcolati')};
 $('bCopyMap').onclick=async()=>{if(!map){toast('Non c\'è ancora una mappa da copiare',1);return}
-  const out={n:map.pts.length,aspect:+map.aspect.toFixed(4),pts:map.pts.map(p=>[+p[0].toFixed(4),+p[1].toFixed(4),p[2]])};
-  if(map.sides){out.sides={};for(const [k,v] of Object.entries(map.sides))out.sides[k]={aspect:+(v.aspect||1).toFixed(4),pts:v.pts.map(p=>p?[+p[0].toFixed(4),+p[1].toFixed(4)]:null)}}
+  const out={n:map.pts.length,aspect:+map.aspect.toFixed(4),pts:map.pts.map(p=>p.length>3?[+p[0].toFixed(4),+p[1].toFixed(4),p[2],+p[3].toFixed(3)]:[+p[0].toFixed(4),+p[1].toFixed(4),p[2]])};
+  if(map.sides){out.sides={};for(const [k,v] of Object.entries(map.sides))out.sides[k]={aspect:+(v.aspect||1).toFixed(4),pts:v.pts.map(p=>p?(p.length>2?[+p[0].toFixed(4),+p[1].toFixed(4),+p[2].toFixed(3)]:[+p[0].toFixed(4),+p[1].toFixed(4)]):null)}}
   const t=JSON.stringify(out),ta=$('mapTxt');ta.value=t;ta.hidden=false;
   try{await navigator.clipboard.writeText(t);toast('Mappa copiata negli appunti')}catch{toast('Copia la mappa dal riquadro')}};
 $('bImport').onclick=()=>{const ta=$('mapTxt');if(ta.hidden||!ta.value.trim()){ta.hidden=false;ta.value='';ta.focus();toast('Incolla la mappa e tocca di nuovo Importa');return}
   try{const o=JSON.parse(ta.value);if(!Array.isArray(o.pts)||o.pts.length<2||!o.pts.every(p=>Array.isArray(p)&&isFinite(p[0])&&isFinite(p[1])))throw 0;
-    map={pts:o.pts.map(p=>[+p[0],+p[1],['f','i','m'].includes(p[2])?p[2]:'m']),aspect:+o.aspect||1,img:null,sides:o.sides||undefined};
+    map={pts:o.pts.map(p=>p.length>3&&isFinite(p[3])?[+p[0],+p[1],['f','i','m'].includes(p[2])?p[2]:'m',+p[3]]:[+p[0],+p[1],['f','i','m'].includes(p[2])?p[2]:'m']),aspect:+o.aspect||1,img:null,sides:o.sides||undefined};
     if(map.pts.length!==cells.length){$('cnt').value=map.pts.length;remember();build()}sel=-1;saveMap();loadSideImages();toast('Mappa importata')}
   catch{toast('Il testo incollato non è una mappa valida',1)}};
+seg($('scanModeSeg'),$('scanMode'),()=>{remember();$('scanModeHint').textContent=$('scanMode').value==='3'?'Rapido RGB (3×): ~20s per lato al buio accendendo 3 LED R/G/B alla volta.':'Classico: massima precisione (-30% tempo rispetto a prima).'});
+$('scanModeHint').textContent=$('scanMode').value==='3'?'Rapido RGB (3×): ~20s per lato al buio accendendo 3 LED R/G/B alla volta.':'Classico: massima precisione (-30% tempo rispetto a prima).';
+seg($('opt3dSeg'),$('opt3d'),()=>{remember();G=null;updateCompassUI();drawScanCanvas();drawPaintMap();kickPrev()});
 
 /* ---------- Coreografie e Testo/Pixel ---------- */
 const hsv=h=>hsv2(((h%1)+1)%1,1);
