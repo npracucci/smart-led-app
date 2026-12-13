@@ -628,9 +628,9 @@ input[type=number]{min-height:42px;width:96px;border:1.5px solid var(--line);bor
       <div class="kv"><span>Dispositivo</span><span class="val" id="devInfo">—</span></div>
       <div class="kv"><label for="cnt">Numero di LED</label><input type="number" id="cnt" min="1" max="1000" value="202"></div>
       <div class="field">
-        <div class="lab"><span>Limite potenza (anti-rosso su bianco)</span><span class="val" id="vPwrLim">30 %</span></div>
-        <input type="range" id="pwrLim" min="15" max="100" step="1" value="30" aria-label="Limite potenza per evitare il viraggio al rosso">
-        <p class="hint">Scala automaticamente bianco e colori misti per evitare cali di tensione a fine striscia (100 % = nessun limite).</p>
+        <div class="lab"><span>Limite potenza colori misti (anti-rosso)</span><span class="val" id="vMixLim">16 %</span></div>
+        <input type="range" id="mixLim" min="10" max="100" step="1" value="16" aria-label="Limite potenza per evitare il viraggio al rosso sui colori misti">
+        <p class="hint">Limita bianco e colori misti lasciando al 100 % rosso, verde e blu puri (100 % = nessun limite).</p>
       </div>
       <div class="row"><button type="button" class="btn" id="bDisc">Disconnetti</button></div>
     </div>
@@ -803,7 +803,7 @@ function setPower(on){power=on;store.set('power',on);$('bPower').setAttribute('a
 $('bPower').onclick=()=>{buzz(15);const on=!power;if(!on)stopAnim();q(()=>send(P.turn(on),'TURN '+(on?'on':'off')));setPower(on);toast(on?'Striscia accesa':'Striscia spenta')};
 
 /* ---------- Controlli riutilizzabili ---------- */
-const IDS=['c1','c2','bri','style','spd','dir','fxbri','fxspd','fxdir','pc','pl','pm','ps','tool','cnt','pwrLim','slot','thr','ca','cb','ang','bands','per','cbri','fast','chMode','step','txt','scroll','bgoff','pix','around','scanMode','opt3d'];
+const IDS=['c1','c2','bri','style','spd','dir','fxbri','fxspd','fxdir','pc','pl','pm','ps','tool','cnt','mixLim','slot','thr','ca','cb','ang','bands','per','cbri','fast','chMode','step','txt','scroll','bgoff','pix','around','scanMode','opt3d'];
 for(const id of IDS){const v=store.get(id,null);if(v!==null&&$(id))$(id).value=v}
 const remember=()=>{for(const id of IDS)store.set(id,$(id).value)};
 const set=(id,v)=>{$(id).value=v;$(id).dispatchEvent(new Event('input'))};
@@ -844,8 +844,10 @@ function syncChips(){document.querySelectorAll('.cchip').forEach(b=>b.querySelec
 document.querySelectorAll('.cchip').forEach(b=>b.onclick=()=>{buzz();openPicker(b.dataset.t,$(b.dataset.for))});
 
 /* ---------- Colore ---------- */
-const pwrCap=()=>Math.round(765*(+$('pwrLim').value||100)/100);
-function capColor(c){const cap=pwrCap(),s=c[0]+c[1]+c[2];if(s<=cap||s===0)return c;const k=cap/s;return c.map(v=>Math.round(v*k))}
+function capColor(c){const p=+$('mixLim').value||100;if(p>=100)return c;
+  const s=c[0]+c[1]+c[2],m=Math.max(c[0],c[1],c[2]);if(s===0||m===0)return c;
+  const capMix=Math.round(765*p/100),w=Math.min(1,(s-m)/m),cap=255+(capMix-255)*w;
+  if(s<=cap)return c;const k=cap/s;return c.map(v=>Math.round(v*k))}
 let which='1';
 const activeC=()=>$(which==='2'?'c2':'c1');
 function latest(fn){let pend=false,busy=false;return()=>{pend=true;if(busy)return;busy=true;(async()=>{while(pend){pend=false;await q(fn);await sleep(70)}busy=false})()}}
@@ -1954,12 +1956,12 @@ addEventListener('appinstalled',()=>{deferred=null;$('bInstall').hidden=true;toa
 $('bInstall').onclick=async()=>{if(!deferred)return;deferred.prompt();const r=await deferred.userChoice;deferred=null;$('bInstall').hidden=true;installNote();if(r.outcome==='accepted')toast('Installazione avviata')};
 if('serviceWorker' in navigator&&!inFrame&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('cnt').addEventListener('change',()=>{remember();build();updateCompassUI();drawScanCanvas();kickPrev()});
-$('pwrLim').addEventListener('input',()=>{labels();remember();sent=[];if(mode==='solid')sendSolid();else if(mode==='fx')sendFx();else if(savedMode()){clearTimeout(cycTimer);cycTimer=setTimeout(uploadCycle,800)}});
+$('mixLim').addEventListener('input',()=>{labels();remember();sent=[];if(mode==='solid')sendSolid();else if(mode==='fx')sendFx();else if(savedMode()){clearTimeout(cycTimer);cycTimer=setTimeout(uploadCycle,800)}});
 $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText([...logEl.children].map(d=>d.textContent).reverse().join('\n'));toast('Registro copiato')}catch{toast('Copia non consentita qui',1)}};
 
 const dirName=a=>({0:'→ destra',90:'↑ su',180:'← sinistra',270:'↓ giù'}[a]||a+'°');
 function labels(){$('vSpd').textContent=$('spd').value;$('vFxSpd').textContent=$('fxspd').value;
-  $('vPl').textContent=$('pl').value+' %';$('vPs').textContent=$('ps').value;$('vPwrLim').textContent=$('pwrLim').value==='100'?'100 % (Off)':$('pwrLim').value+' %';
+  $('vPl').textContent=$('pl').value+' %';$('vPs').textContent=$('ps').value;$('vMixLim').textContent=$('mixLim').value==='100'?'100 % (Off)':$('mixLim').value+' %';
   $('vSlot').textContent=$('slot').value+' ms';$('vThr').textContent=$('thr').value;
   $('vAng').textContent=dirName(+$('ang').value);$('vBands').textContent=$('bands').value;$('vPer').textContent=$('per').value+' s';$('vStep').textContent=$('step').value+' s'}
 addEventListener('resize',()=>{if(view==='lights'){if(lightTab==='solid')W1.draw();kickPrev()}if(view==='paint')drawPaintMap();if(view==='scan')drawScanCanvas()});
