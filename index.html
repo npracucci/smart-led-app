@@ -752,7 +752,7 @@ async function streamStep(a,o,sp){const now=performance.now(),I=Math.max(60,sp.f
   if(sent.length!==tg.length)sent=Array(tg.length).fill(null);
   if(tg.every((v,i)=>kOf(v,o)===sent[i])){sp.last=show;return}
   const s0=performance.now(),ok=await q(()=>bulk(tg,o,toRuns(tg,o),1,$('fast').value==='1')),d=performance.now()-s0;
-  if(ok){sp.ft=sp.ft*.7+d*.3;sp.last=show;sp.nf++}else{sp.errs++;sp.last=0;await sleep(150)}}
+  if(ok){sp.ft=sp.ft*.7+d*.3;sp.last=show;sp.nf++}else{sp.errs++;sp.last=0;sent=Array(tg.length).fill(null);/* fotogramma forse arrivato a metà: il prossimo va rimandato intero */await sleep(150)}}
 async function loop(){looping=true;quietAcks=true;const st=$('chStat');stats={leds:0,t:performance.now()};let lastUi=performance.now();
   const sp={ft:300,last:0,nf:0,errs:0};
   try{while(anim){const a=anim,o=opts();
