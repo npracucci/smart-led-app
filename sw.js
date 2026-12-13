@@ -1,5 +1,5 @@
 // Service worker: l'app funziona anche offline e si aggiorna da sola quando c'è rete.
-const CACHE = 'striscia-led-v6';
+const CACHE = 'striscia-led-v7';
 const ASSETS = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
