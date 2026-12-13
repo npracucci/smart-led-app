@@ -4,376 +4,636 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Striscia LED</title>
-<meta name="claude:search" content="App web installabile per comandare via Bluetooth una striscia LED iDeal LED / ideal LED+ (controller ISP-): ruota dei colori, effetti, pittura dei singoli LED, mappatura con la fotocamera e coreografie che seguono la forma della decorazione. Interfaccia da app mobile con barra di navigazione in basso, tema chiaro o scuro e accento menta.">
-<meta name="theme-color" content="#f3f4f6" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0d0f12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0d0f12" id="metaTheme">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f3f4f6,#0d0f12);--sf:light-dark(#fff,#171a1f);--sf2:light-dark(#e8eaee,#232730);--ink:light-dark(#101318,#eef0f3);--mute:light-dark(#5b6270,#9aa2ae);--line:light-dark(#e0e3e8,#2a2f38);--acc:#b8f5d0;--led:#ff0000;--err:light-dark(#b00020,#ff8f8f);--r:22px}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#f3f4f7,#0b0d12);
+  --sf:light-dark(#ffffff,#141821);
+  --sf2:light-dark(#e6e9ef,#1e2430);
+  --sf3:light-dark(#dce0e8,#272e3d);
+  --ink:light-dark(#0f131a,#eef1f6);
+  --mute:light-dark(#596170,#949eb0);
+  --line:light-dark(#dfe3ea,#262d3a);
+  --acc:#34d399;
+  --acc-ink:#052e1f;
+  --acc-soft:light-dark(rgba(16,185,129,.14),rgba(52,211,153,.16));
+  --led:#ff0000;
+  --warn:light-dark(#b45309,#fbbf24);
+  --err:light-dark(#b91c1c,#f87171);
+  --r:20px;
+  --bar-h:62px;
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
-h1,h2,h3{margin:0;line-height:1.15}
-h2{font-size:22px;font-weight:750;letter-spacing:-.01em}
-h3{font-size:16px;font-weight:700}
-button,input,select{font:inherit;color:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{margin:0;line-height:1.2}
+h2{font-size:20px;font-weight:800;letter-spacing:-.015em}
+h3{font-size:15px;font-weight:750}
+button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
-:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.btn{min-height:48px;padding:0 18px;border:0;border-radius:14px;background:var(--sf2);font-weight:650;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+:focus-visible{outline:2.5px solid var(--acc);outline-offset:2px}
+
+/* Shared Controls */
+.btn{min-height:44px;padding:0 14px;border:1px solid transparent;border-radius:13px;background:var(--sf2);font-weight:650;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:7px;transition:transform .1s,background .15s,border-color .15s}
+.btn:active:not(:disabled){transform:scale(.98)}
 .btn.pri{background:var(--ink);color:var(--bg)}
-.btn.acc{background:var(--acc);color:#0b0b0b}
-.btn:disabled{opacity:.45}
-.btn svg{width:20px;height:20px}
-.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.row>.btn{flex:1 1 auto}
-.hint{font-size:14px;color:var(--mute);margin:0}
-.card{background:var(--sf);border-radius:var(--r);padding:16px;display:grid;gap:14px}
-.field{display:grid;gap:0}
-.lab{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--mute)}
-.val{color:var(--ink);font-weight:650;font-variant-numeric:tabular-nums}
-input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;background:transparent}
-input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:var(--track,var(--sf2))}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-9px;border-radius:50%;background:#fff;box-shadow:0 1px 5px #0007}
-input[type=range]::-moz-range-track{height:10px;border-radius:5px;background:var(--track,var(--sf2))}
-input[type=range]::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 5px #0007}
-.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px}
-.chips::-webkit-scrollbar{display:none}
-.chip{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:22px;background:var(--sf2);font-weight:650;font-size:15px}
-.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--sf2);border-radius:14px;padding:4px;gap:4px}
-.seg button{min-height:40px;border:0;border-radius:10px;background:transparent;font-weight:650;font-size:15px;color:var(--mute)}
+.btn.acc{background:var(--acc);color:var(--acc-ink)}
+.btn.danger{background:light-dark(rgba(185,28,28,.1),rgba(248,113,113,.14));color:var(--err)}
+.btn.sm{min-height:36px;padding:0 11px;font-size:13px;border-radius:10px}
+.btn:disabled{opacity:.42;cursor:not-allowed}
+.btn svg{width:18px;height:18px;flex:none}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row>.btn,.row>.filebtn{flex:1 1 auto}
+.hint{font-size:13px;color:var(--mute);margin:0;line-height:1.4}
+.card{background:var(--sf);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.field{display:grid;gap:2px}
+.lab{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--mute);font-weight:550}
+.val{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:650;background:var(--sf2);color:var(--mute)}
+.badge.ok{background:var(--acc-soft);color:light-dark(#047857,#6ee7b7)}
+.badge.warn{background:light-dark(rgba(180,83,9,.12),rgba(251,191,36,.16));color:var(--warn)}
+
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:36px;margin:0;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:var(--track,var(--sf2))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-7px;border-radius:50%;background:#fff;box-shadow:0 1px 5px #0006;border:1px solid #0002}
+input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:var(--track,var(--sf2))}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 5px #0006}
+
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--sf2);border-radius:12px;padding:3px;gap:3px}
+.seg button{min-height:36px;border:0;border-radius:9px;background:transparent;font-weight:650;font-size:13px;color:var(--mute);padding:0 8px;white-space:nowrap;transition:background .15s,color .15s}
 .seg button[aria-pressed=true]{background:var(--sf);color:var(--ink);box-shadow:0 1px 3px #0002}
-.sw{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:4px 16px}
+
+.chips{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding:2px 0;max-width:100%}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:38px;padding:0 13px;border:1px solid var(--line);border-radius:999px;background:var(--sf2);font-weight:650;font-size:13.5px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--acc);color:var(--acc-ink);border-color:transparent}
+
+.sw{display:flex;gap:9px;overflow-x:auto;scrollbar-width:none;padding:4px 0;max-width:100%}
 .sw::-webkit-scrollbar{display:none}
-.sw button{flex:none;width:44px;height:44px;border-radius:50%;border:2px solid var(--line);padding:0}
-.sw button[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 3px var(--acc)}
+.sw button{flex:none;width:38px;height:38px;border-radius:50%;border:2px solid var(--line);padding:0}
+.sw button[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2.5px var(--acc)}
 .sw button.more{background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)}
-.cchip{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 14px 0 8px;border:0;border-radius:16px;background:var(--sf2);font-weight:650;text-align:left}
-.cchip i{width:36px;height:36px;border-radius:50%;border:2px solid #fff4;flex:none}
+.cchip{display:flex;align-items:center;gap:9px;min-height:44px;padding:0 12px 0 7px;border:1px solid var(--line);border-radius:13px;background:var(--sf2);font-weight:650;font-size:13.5px;text-align:left}
+.cchip i{width:28px;height:28px;border-radius:50%;border:2px solid #fff4;flex:none}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+
+details.opt{border-top:1px solid var(--line);padding-top:8px}
+details.opt summary{min-height:38px;display:flex;align-items:center;gap:8px;font-weight:650;font-size:14px;cursor:pointer;list-style:none}
+details.opt summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);transition:transform .2s}
+details.opt[open] summary::after{transform:rotate(-135deg)}
+details.opt>div{display:grid;gap:10px;padding-top:8px}
+
+/* Top Header Bar */
+.bar{position:sticky;top:0;z-index:30;padding:calc(env(safe-area-inset-top) + 8px) 14px 8px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+.bar .in{max-width:1120px;margin:0 auto;display:flex;align-items:center;gap:8px}
+.brand{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
+.brand h1{font-size:17px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
+.map-pill{min-height:32px;padding:0 10px;border:1px solid var(--line);border-radius:999px;background:var(--sf);font-size:12px;font-weight:700;color:var(--mute);display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.map-pill.ready{border-color:color-mix(in srgb,var(--acc) 55%,transparent);color:light-dark(#047857,#6ee7b7);background:var(--acc-soft)}
+.conn{min-height:38px;padding:0 12px;border:0;border-radius:999px;display:flex;align-items:center;gap:7px;font-weight:700;font-size:13px;background:var(--acc);color:var(--acc-ink);max-width:44vw}
+.conn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.conn .d{width:8px;height:8px;border-radius:50%;background:#052e1f66;flex:none}
+.conn[data-s=on]{background:var(--sf2);color:var(--ink);border:1px solid var(--line)}
+.conn[data-s=on] .d{background:#22c55e;box-shadow:0 0 8px #22c55e}
+.conn[data-s=busy] .d{animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.2}}
+.pwr{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--sf2);display:grid;place-items:center;flex:none;transition:background .2s,box-shadow .2s}
+.pwr svg{width:20px;height:20px}
+.pwr[aria-pressed=true]{background:var(--led);border-color:transparent;color:#fff;box-shadow:0 0 16px var(--led)}
+.banner{max-width:1120px;margin:8px auto 0;padding:9px 12px;border-radius:12px;background:light-dark(#fee2e2,#3b181e);color:var(--ink);font-size:13px}
+
+/* Main Container */
+main{max-width:1120px;margin:0 auto;padding:12px 14px calc(92px + env(safe-area-inset-bottom))}
+.view{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.view[hidden]{display:none}
+
+/* === PROPOSAL A: LIVE STAGE STUDIO (Luci) === */
+.lights-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
+.stage-pane{
+  position:sticky;
+  top:var(--bar-h);
+  z-index:18;
+  background:#06080d;
+  color:#eef1f6;
+  border:1px solid rgba(255,255,255,.1);
+  border-radius:22px;
+  padding:10px 12px;
+  display:grid;
+  gap:8px;
+  box-shadow:0 12px 32px rgba(0,0,0,.28);
+}
+.stage-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.stage-seg{display:inline-grid;grid-auto-flow:column;background:rgba(255,255,255,.09);padding:3px;border-radius:10px;gap:2px}
+.stage-seg button{border:0;background:transparent;color:rgba(255,255,255,.65);font-size:12px;font-weight:700;padding:5px 9px;border-radius:7px}
+.stage-seg button[aria-pressed=true]{background:#fff;color:#090b10}
+.stage-actions{display:flex;align-items:center;gap:6px}
+.stage-btn{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08);color:#eef1f6;border-radius:8px;min-height:28px;padding:0 9px;font-size:12px;font-weight:650}
+.stage-canvas-wrap{position:relative;border-radius:14px;overflow:hidden;background:#030407}
+canvas.stage-cv{width:100%;height:178px;display:block;touch-action:none;cursor:grab}
+canvas.stage-cv:active{cursor:grabbing}
+.stage-pane.compact canvas.stage-cv{height:98px}
+.stage-hud{position:absolute;left:8px;right:8px;bottom:7px;display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none}
+.stage-pill{pointer-events:auto;font-size:11.5px;font-weight:650;padding:3px 8px;border-radius:999px;background:rgba(6,8,13,.75);border:1px solid rgba(255,255,255,.12);color:rgba(255,255,255,.85);backdrop-filter:blur(6px)}
+.stage-bri{display:flex;align-items:center;gap:10px;font-size:12.5px;color:rgba(255,255,255,.78)}
+.stage-bri input[type=range]{height:28px;flex:1}
+.stage-bri .val{color:#fff;min-width:38px;text-align:right;font-size:12.5px}
+
+.controls-pane{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.subpanel{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+
+/* Color Wheel */
+.wheelbox{position:relative;width:min(100%,240px);aspect-ratio:1;margin:2px auto;touch-action:none}
+.wheelbox canvas{width:100%;height:100%;display:block;border-radius:50%}
+.knob{position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:3.5px solid #fff;box-shadow:0 2px 8px #0009;pointer-events:none}
+.now{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
+.now i{width:16px;height:16px;border-radius:50%;background:var(--led);border:1px solid #fff4}
+
+/* Effects Grid */
+.fxgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.fxc{position:relative;min-height:66px;border:0;border-radius:15px;padding:10px 12px;color:#fff;font-weight:750;font-size:14.5px;text-align:left;display:flex;align-items:flex-end;overflow:hidden;text-shadow:0 1px 4px #000b}
+.fxc::before{content:"";position:absolute;inset:0;background:var(--g);animation:run 6s linear infinite;animation-play-state:paused}
+.fxc::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 25%,rgba(0,0,0,.58))}
+.fxc span{position:relative;z-index:1}
+.fxc[aria-pressed=true]{box-shadow:0 0 0 2.5px var(--bg),0 0 0 5px var(--acc)}
+.fxc[aria-pressed=true]::before{animation-play-state:running}
+@keyframes run{to{filter:hue-rotate(360deg)}}
+
+/* Choreography Pills */
+.ds-strip{display:grid;grid-auto-flow:column;grid-auto-columns:max-content;grid-template-rows:repeat(2,auto);gap:7px;overflow-x:auto;scrollbar-width:none;padding:2px 0;max-width:100%}
+#dsS.ds-strip{grid-template-rows:auto}
+.ds-strip::-webkit-scrollbar{display:none}
+.ds-pill{min-height:40px;padding:6px 13px;border:1px solid var(--line);border-radius:12px;background:var(--sf2);font-weight:650;font-size:13.5px;white-space:nowrap;display:inline-flex;align-items:center;gap:7px;width:max-content}
+@media(min-width:860px){.ds-strip{display:flex;flex-wrap:wrap;overflow-x:visible}}
+.ds-pill[aria-pressed=true]{background:var(--acc);color:var(--acc-ink);border-color:transparent}
+.ds-dot{width:8px;height:8px;border-radius:50%;background:currentColor;opacity:.5}
+.ds-pill[aria-pressed=true] .ds-dot{opacity:1}
+
+/* Pixel 8x8 & Text */
+.pxsets{display:flex;flex-wrap:wrap;gap:6px}
+.pxsets button{min-height:34px;border:1px solid var(--line);border-radius:10px;background:var(--sf2);font-weight:650;font-size:13px;padding:0 10px}
+.pxgrid{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;max-width:250px;margin:4px auto 0}
+.pxgrid button{aspect-ratio:1;border:0;border-radius:6px;background:var(--sf2);padding:0}
+.pxgrid button[aria-pressed=true]{background:var(--pxc,#ff0000);box-shadow:0 0 8px var(--pxc,#ff0000)}
+.txtin{width:100%;min-height:42px;font:inherit;font-size:15px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:inherit;padding:0 12px}
+
+/* === PAINT (Disegna su Mappa + Griglia) === */
+.paint-stage{background:#06080d;border-radius:18px;border:1px solid var(--line);overflow:hidden;position:relative}
+canvas.paint-cv{width:100%;height:290px;display:block;touch-action:none}
+.leds{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;touch-action:none;user-select:none;-webkit-user-select:none;max-height:360px;overflow-y:auto;padding:4px}
+.leds b{aspect-ratio:1;border-radius:7px;background:light-dark(#d9dce2,#1f232a);color:var(--mute);font:600 10.5px/1 system-ui,sans-serif;display:grid;place-items:center}
+.leds b.lit{color:#000a;box-shadow:0 0 8px var(--c)}
+
+/* === SCAN STUDIO 3D === */
+.compass{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.side-btn{border:1px solid var(--line);border-radius:14px;background:var(--sf);padding:8px 6px;display:grid;gap:2px;text-align:center;transition:border-color .15s,background .15s}
+.side-btn .sn{font-size:13px;font-weight:750}
+.side-btn .ss{font-size:11.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.side-btn[data-q=ok] .ss{color:light-dark(#047857,#34d399)}
+.side-btn[data-q=warn] .ss{color:var(--warn)}
+.side-btn[aria-pressed=true]{border:2px solid var(--acc);background:var(--acc-soft)}
+
+.scan-viewport{position:relative;border-radius:20px;background:#05060a;border:1px solid var(--line);overflow:hidden}
+.scan-viewport-top{position:absolute;top:8px;left:8px;right:8px;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:6px;pointer-events:none}
+.scan-viewport-top>*{pointer-events:auto}
+.scan-media{position:relative;width:100%;min-height:280px;display:grid;place-items:center}
+.scan-media video{width:100%;max-height:54vh;display:block;object-fit:contain;background:#000}
+.scan-media canvas.map{width:100%;display:block;touch-action:none}
+.scan-media.cam-active canvas.map{position:absolute;inset:0;width:100%;height:100%!important;background:transparent!important}
+.scan-viewport-hud{position:absolute;bottom:8px;left:8px;right:8px;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none}
+.scan-viewport-hud>*{pointer-events:auto}
+progress{width:100%;height:8px;accent-color:var(--acc);border-radius:99px}
+progress[value="0"]{display:none}
+textarea{width:100%;min-height:86px;font:12.5px/1.4 ui-monospace,Menlo,monospace;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:inherit;padding:8px}
+.filebtn{position:relative;overflow:hidden}
+.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
+
+/* === ALTRO === */
+.kv{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px}
+input[type=number]{min-height:42px;width:96px;border:1.5px solid var(--line);border-radius:11px;background:var(--bg);padding:0 10px;font-size:15px}
+.log{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;max-height:260px;overflow:auto;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace}
+.log div{padding:3px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.log .err{color:var(--err)}
+.log .rx{color:var(--mute)}
+
+/* Bottom Tabs */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:35;background:color-mix(in srgb,var(--sf) 92%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line);padding:5px 8px calc(5px + env(safe-area-inset-bottom))}
+.tabs .in{max-width:720px;margin:0 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.tabs button{border:0;background:none;display:grid;justify-items:center;gap:2px;min-height:54px;padding:3px 0;font-size:12px;font-weight:650;color:var(--mute)}
+.tabs .ic{display:grid;place-items:center;width:52px;height:29px;border-radius:15px;transition:background .2s}
+.tabs svg{width:21px;height:21px}
+.tabs button[aria-current=page]{color:var(--ink)}
+.tabs button[aria-current=page] .ic{background:var(--acc);color:var(--acc-ink)}
+
+/* Toast & Bottom Sheet */
+.toast{position:fixed;left:50%;bottom:calc(78px + env(safe-area-inset-bottom));z-index:55;transform:translate(-50%,16px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);padding:10px 15px;border-radius:13px;font-size:14px;font-weight:600;width:max-content;max-width:min(92vw,480px);transition:opacity .2s,transform .2s;box-shadow:0 6px 24px #0004}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.toast.err{background:var(--err);color:#fff}
+.sheet{position:fixed;inset:0;z-index:60;background:#0000;display:flex;align-items:flex-end;justify-content:center;transition:background .2s}
+.sheet.open{background:#0009}
+.sheet .card{width:min(100%,480px);border-radius:24px 24px 0 0;padding:10px 16px calc(16px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .25s ease-out}
+.sheet.open .card{transform:none}
+.grab{width:38px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 4px}
+
+/* Responsive Desktop / Tablet Split-Screen */
+@media(min-width:860px){
+  .lights-layout{grid-template-columns:minmax(360px,43%) 1fr;gap:18px}
+  .stage-pane{top:calc(var(--bar-h) + 12px)}
+  canvas.stage-cv{height:320px}
+  .fxgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .scan-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:16px;align-items:start}
+  .paint-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:16px;align-items:start}
+  canvas.paint-cv{height:380px}
+  .leds{grid-template-columns:repeat(15,minmax(0,1fr))}
+}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 
-<style>
-.bar{position:sticky;top:0;z-index:20;padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
-.bar .in{max-width:720px;margin:0 auto;display:flex;align-items:center;gap:10px}
-.bar h1{font-size:20px;font-weight:800;flex:1;letter-spacing:-.01em}
-.conn{min-height:44px;padding:0 14px;border:0;border-radius:22px;display:flex;align-items:center;gap:8px;font-weight:700;background:var(--acc);color:#0b0b0b;max-width:56vw}
-.conn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.conn .d{width:9px;height:9px;border-radius:50%;background:#0b0b0b55;flex:none}
-.conn[data-s=on]{background:var(--sf2);color:var(--ink)}
-.conn[data-s=on] .d{background:#2bd46a;box-shadow:0 0 8px #2bd46a}
-.conn[data-s=busy] .d{animation:pulse 1s infinite}
-@keyframes pulse{50%{opacity:.2}}
-.pwr{width:48px;height:48px;border-radius:50%;border:0;background:var(--sf2);display:grid;place-items:center;flex:none;transition:background .2s,box-shadow .2s}
-.pwr svg{width:24px;height:24px}
-.pwr[aria-pressed=true]{background:var(--led);color:#fff;box-shadow:0 0 18px var(--led)}
-.strip{max-width:720px;margin:10px auto 0;display:grid;grid-template-columns:repeat(30,minmax(0,1fr));gap:4px;background:#07080a;border-radius:16px;padding:10px 12px}
-.strip i{aspect-ratio:1;border-radius:50%;background:#1d2026;transition:background .25s,box-shadow .25s}
-@keyframes run{to{filter:hue-rotate(360deg)}}
-.strip.fx i{animation:run 3s linear infinite}
-.banner{max-width:720px;margin:12px auto 0;padding:12px 14px;border-radius:14px;background:light-dark(#fde8ea,#3a1d22);color:var(--ink);font-size:14px}
-</style>
-<header class="bar">
+<header class="bar" id="topBar">
   <div class="in">
-    <h1>Striscia LED</h1>
-    <button class="conn" id="bConn" data-s="off"><i class="d"></i><span id="connTxt">Connetti</span></button>
-    <button class="pwr" id="bPower" aria-pressed="false" aria-label="Accendi o spegni la striscia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></button>
+    <div class="brand">
+      <h1>Striscia LED</h1>
+      <button type="button" class="map-pill" id="mapPill" title="Vai a Scan 3D">Striscia</button>
+    </div>
+    <button type="button" class="conn" id="bConn" data-s="off"><i class="d"></i><span id="connTxt">Connetti</span></button>
+    <button type="button" class="pwr" id="bPower" aria-pressed="false" aria-label="Accendi o spegni la striscia">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>
+    </button>
   </div>
-  <div class="strip" id="strip" aria-label="Anteprima della striscia"></div>
   <div class="banner" id="btBanner" hidden></div>
 </header>
 
-<style>
-main{max-width:720px;margin:0 auto;padding:14px 16px calc(100px + env(safe-area-inset-bottom))}
-.view{display:grid;gap:14px}
-.view[hidden]{display:none}
-.wheelbox{position:relative;width:min(100%,300px);aspect-ratio:1;margin:4px auto;touch-action:none}
-.wheelbox canvas{width:100%;height:100%;display:block;border-radius:50%}
-.knob{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:4px solid #fff;box-shadow:0 2px 8px #0009;pointer-events:none}
-.now{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:650;font-variant-numeric:tabular-nums}
-.now i{width:18px;height:18px;border-radius:50%;background:var(--led)}
-</style>
 <main>
+  <!-- ==================== TAB 1: LUCI (LIVE STAGE STUDIO) ==================== -->
+  <section class="view" id="v-lights" aria-label="Luci">
+    <div class="lights-layout">
+      <!-- Sticky Live Stage -->
+      <aside class="stage-pane" id="stagePane" aria-label="Anteprima dal vivo">
+        <div class="stage-top">
+          <div class="stage-seg" id="stageSeg" role="group" aria-label="Vista anteprima">
+            <button type="button" data-v="3d" aria-pressed="true">3D Orbit</button>
+            <button type="button" data-v="2d" aria-pressed="false">2D</button>
+            <button type="button" data-v="strip" aria-pressed="false">Striscia</button>
+          </div>
+          <div class="stage-actions">
+            <button type="button" class="stage-btn" id="bResetOrbit" title="Riporta vista davanti">↺ Fronte</button>
+            <button type="button" class="stage-btn" id="bCompactStage" title="Riduci/Espandi anteprima">⇕</button>
+            <button type="button" class="stage-btn" id="bStopCh" hidden>■ Ferma</button>
+          </div>
+        </div>
 
-<section class="view" id="v-color" aria-labelledby="t-color">
-  <h2 id="t-color">Colore</h2>
-  <div class="card">
-    <div class="seg" id="which" hidden><button data-v="1" aria-pressed="true">Colore 1</button><button data-v="2" aria-pressed="false">Colore 2</button></div>
-    <div class="wheelbox" id="wheel1"><canvas></canvas><i class="knob"></i></div>
-    <div class="now"><i></i><span id="hexNow">#FF0000</span></div>
-    <div class="sw" id="sw1"></div>
-    <div class="field"><div class="lab"><span>Luminosità</span><span class="val" id="vBri">50 %</span></div><input type="range" id="bri" min="5" max="100" value="50" aria-label="Luminosità"></div>
-  </div>
-  <div class="card">
-    <h3>Stile</h3>
-    <div class="chips" id="styleChips"></div>
-    <div class="field"><div class="lab"><span>Velocità</span><span class="val" id="vSpd">80</span></div><input type="range" id="spd" min="0" max="100" value="80" aria-label="Velocità dello stile"></div>
-    <div class="seg" id="dirSeg"><button data-v="0" aria-pressed="true">Normale</button><button data-v="1" aria-pressed="false">Inversa</button></div>
-  </div>
-  <input type="hidden" id="c1" value="#ff0000"><input type="hidden" id="c2" value="#ffffff"><input type="hidden" id="style" value="0"><input type="hidden" id="dir" value="0">
-</section>
+        <div class="stage-canvas-wrap">
+          <canvas class="stage-cv" id="prev" aria-label="Anteprima interattiva della decorazione"></canvas>
+          <div class="stage-hud">
+            <span class="stage-pill" id="stageStat">Pronta · Tinta unita</span>
+            <span class="stage-pill" id="stageHint">Trascina per ruotare</span>
+          </div>
+        </div>
 
-<style>
-.fxgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.fxc{position:relative;min-height:88px;border:0;border-radius:18px;padding:12px;color:#fff;font-weight:750;font-size:16px;text-align:left;display:flex;align-items:flex-end;overflow:hidden;text-shadow:0 1px 3px #000a}
-.fxc::before{content:"";position:absolute;inset:0;background:var(--g);animation:run 6s linear infinite;animation-play-state:paused}
-.fxc::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 35%,#0008)}
-.fxc span{position:relative;z-index:1}
-.fxc[aria-pressed=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--ink)}
-.fxc[aria-pressed=true]::before{animation-play-state:running}
-</style>
-<section class="view" id="v-fx" aria-labelledby="t-fx" hidden>
-  <h2 id="t-fx">Effetti</h2>
-  <div class="fxgrid" id="fx"></div>
-  <div class="card">
-    <div class="field"><div class="lab"><span>Luminosità</span><span class="val" id="vFxBri">50 %</span></div><input type="range" id="fxbri" min="5" max="100" value="50" aria-label="Luminosità degli effetti"></div>
-    <div class="field"><div class="lab"><span>Velocità</span><span class="val" id="vFxSpd">80</span></div><input type="range" id="fxspd" min="0" max="100" value="80" aria-label="Velocità degli effetti"></div>
-    <div class="seg" id="fxDirSeg"><button data-v="0" aria-pressed="true">Normale</button><button data-v="1" aria-pressed="false">Inversa</button></div>
-    <p class="hint">Gli effetti usano i 7 colori dell'app: rosso, arancio, giallo, verde, blu, viola, bianco.</p>
-  </div>
-  <input type="hidden" id="fxdir" value="0">
-</section>
+        <div class="stage-bri">
+          <span>Luminosità</span>
+          <input type="range" id="qBri" min="5" max="100" value="50" aria-label="Luminosità rapida">
+          <span class="val" id="vQBri">50 %</span>
+        </div>
+      </aside>
 
-<style>
-.leds{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;touch-action:none;user-select:none;-webkit-user-select:none}
-.leds b{aspect-ratio:1;border-radius:8px;background:light-dark(#d9dce2,#1f232a);color:var(--mute);font:600 11px/1 system-ui,sans-serif;display:grid;place-items:center}
-.leds b.lit{color:#0009;box-shadow:0 0 10px var(--c)}
-@media(min-width:620px){.leds{grid-template-columns:repeat(15,minmax(0,1fr))}}
-details.opt{border-top:1px solid var(--line);padding-top:6px}
-details.opt summary{min-height:44px;display:flex;align-items:center;font-weight:650;cursor:pointer;list-style:none}
-details.opt summary::after{content:"";margin-left:auto;width:10px;height:10px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);transition:transform .2s}
-details.opt[open] summary::after{transform:rotate(-135deg)}
-details.opt>div{display:grid;gap:10px;padding-bottom:6px}
-</style>
-<section class="view" id="v-paint" aria-labelledby="t-paint" hidden>
-  <h2 id="t-paint">Disegna</h2>
-  <div class="card">
-    <div class="seg" id="toolSeg"><button data-v="brush" aria-pressed="true">Pennello</button><button data-v="erase" aria-pressed="false">Gomma</button></div>
-    <div class="sw" id="sw2"></div>
-    <details class="opt"><summary>Luce e movimento</summary><div>
-      <div class="field"><div class="lab"><span>Luce</span><span class="val" id="vPl">50 %</span></div><input type="range" id="pl" min="1" max="100" value="50" aria-label="Luce del pennello"></div>
-      <div class="seg" id="pmSeg"><button data-v="2" aria-pressed="true">Fisso</button><button data-v="1" aria-pressed="false">Respiro</button><button data-v="0" aria-pressed="false">Lampeggio</button></div>
-      <div class="field"><div class="lab"><span>Velocità movimento</span><span class="val" id="vPs">50</span></div><input type="range" id="ps" min="1" max="100" value="50" aria-label="Velocità del movimento"></div>
-    </div></details>
-  </div>
-  <p class="hint">Tocca o trascina sui LED. Il primo tocco spegne la striscia ed entra in modalità disegno. Il LED 0 è quello vicino al controller.</p>
-  <div class="leds" id="leds"></div>
-  <div class="row">
-    <button class="btn" id="bFill">Riempi tutto</button>
-    <button class="btn" id="bClear">Cancella</button>
-  </div>
-  <div class="row">
-    <button class="btn pri" id="bSave">Salva disegno</button>
-    <button class="btn" id="bDrop">Annulla disegno</button>
-  </div>
-  <input type="hidden" id="pc" value="#ff0000"><input type="hidden" id="pm" value="2"><input type="hidden" id="tool" value="brush">
-</section>
+      <!-- Contextual Controls -->
+      <div class="controls-pane">
+        <div class="seg" id="lightModeSeg" role="tablist" aria-label="Tipo di luce">
+          <button type="button" data-v="solid" aria-pressed="true">Colore</button>
+          <button type="button" data-v="fx" aria-pressed="false">Effetti</button>
+          <button type="button" data-v="choreo" aria-pressed="false">Coreografie</button>
+          <button type="button" data-v="pix" aria-pressed="false">Testo &amp; Px</button>
+        </div>
 
-<style>
-canvas.map{width:100%;display:block;background:#07080a;border-radius:18px;touch-action:none}
-.dsgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
-.dsgrid button{min-height:52px;border:0;border-radius:14px;background:var(--sf2);font-weight:650;font-size:15px;padding:6px 12px;text-align:left}
-.dsgrid button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.status{display:flex;align-items:center;gap:10px}
-.status p{flex:1}
-.cam{background:#07080a;border-radius:18px;overflow:hidden}
-.cam video{width:100%;display:block;max-height:55vh;object-fit:contain}
-progress{width:100%;height:10px;accent-color:var(--ink)}
-progress[value="0"]{visibility:hidden}
-.steps{margin:0;padding-left:22px;display:grid;gap:4px;font-size:15px}
-textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,Menlo,monospace;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:inherit;padding:8px}
-.filebtn{position:relative;overflow:hidden}
-.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
-.filebtn:focus-within{outline:3px solid var(--acc);outline-offset:2px}
-.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-.pxsets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
-.pxsets button{min-height:40px;border:0;border-radius:12px;background:var(--sf2);font-weight:650;font-size:14px;padding:0 12px}
-.pxgrid{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;max-width:280px;margin:0 auto}
-.pxgrid button{aspect-ratio:1;border:0;border-radius:5px;background:var(--sf2);padding:0;min-height:0}
-.pxgrid button[aria-pressed=true]{background:var(--pxc,#ff0000)}
-.txtin{width:100%;min-height:44px;font:inherit;font-size:16px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:inherit;padding:0 12px}
-</style>
-<section class="view" id="v-show" aria-labelledby="t-show" hidden>
-  <h2 id="t-show">Show</h2>
-  <div class="seg" id="showSeg"><button data-v="ch" aria-pressed="true">Coreografie</button><button data-v="map" aria-pressed="false">Mappa</button></div>
+        <!-- Subpanel: Colore -->
+        <div class="subpanel" id="lp-solid">
+          <div class="card">
+            <div class="seg" id="which" hidden><button type="button" data-v="1" aria-pressed="true">Colore 1</button><button type="button" data-v="2" aria-pressed="false">Colore 2</button></div>
+            <div class="wheelbox" id="wheel1"><canvas></canvas><i class="knob"></i></div>
+            <div class="now"><i></i><span id="hexNow">#FF0000</span></div>
+            <div class="sw" id="sw1"></div>
+          </div>
+          <div class="card">
+            <h3>Stile</h3>
+            <div class="chips" id="styleChips"></div>
+            <div id="styleSpeedWrap" class="field" hidden>
+              <div class="lab"><span>Velocità</span><span class="val" id="vSpd">80</span></div>
+              <input type="range" id="spd" min="0" max="100" value="80" aria-label="Velocità dello stile">
+            </div>
+            <div class="seg" id="dirSeg" hidden><button type="button" data-v="0" aria-pressed="true">Normale</button><button type="button" data-v="1" aria-pressed="false">Inversa</button></div>
+          </div>
+          <input type="hidden" id="c1" value="#ff0000"><input type="hidden" id="c2" value="#ffffff">
+          <input type="hidden" id="style" value="0"><input type="hidden" id="dir" value="0">
+          <input type="hidden" id="bri" value="50">
+        </div>
 
-  <div class="view" id="sub-ch">
-    <canvas class="map" id="prev" aria-label="Anteprima del disegno sulla forma della decorazione"></canvas>
-    <div class="status"><p class="hint" id="chStat">Tocca un disegno per inviarlo alla striscia.</p><button class="btn" id="bStopCh" hidden>Ferma</button></div>
-    <h3>In movimento</h3>
-    <div class="dsgrid" id="dsA"></div>
-    <h3>Fissi</h3>
-    <div class="dsgrid" id="dsS"></div>
-    <div class="card">
-      <div class="grid2"><button class="cchip" data-for="ca" data-t="Colore A"><i></i><span>Colore A</span></button><button class="cchip" data-for="cb" data-t="Colore B"><i></i><span>Colore B</span></button></div>
-      <div class="field"><div class="lab"><span>Direzione</span><span class="val" id="vAng">↑ su</span></div><input type="range" id="ang" min="0" max="345" step="15" value="90" aria-label="Direzione"></div>
-      <div class="field"><div class="lab"><span>Movimento</span></div>
-        <div class="seg" id="aroundSeg"><button data-v="0" aria-pressed="true">Nella direzione scelta</button><button data-v="1" aria-pressed="false">Attorno all'albero</button></div></div>
-      <div class="field"><div class="lab"><span>Bande</span><span class="val" id="vBands">6</span></div><input type="range" id="bands" min="2" max="16" value="6" aria-label="Numero di bande"></div>
-      <div class="field"><div class="lab"><span>Durata del ciclo</span><span class="val" id="vPer">6 s</span></div><input type="range" id="per" min="1" max="30" value="6" aria-label="Durata del ciclo"></div>
-      <div class="field"><div class="lab"><span>Luminosità</span><span class="val" id="vCbri">60 %</span></div><input type="range" id="cbri" min="5" max="100" value="60" aria-label="Luminosità della coreografia"></div>
-      <div class="field"><div class="lab"><span>Coreografie in movimento</span></div>
-        <div class="seg" id="whereSeg"><button data-v="ctl" aria-pressed="true">Salvate sul controller</button><button data-v="live" aria-pressed="false">Dal telefono</button></div></div>
-      <div id="ctlOpts"><div class="field"><div class="lab"><span>Cambio scena ogni</span><span class="val" id="vStep">1 s</span></div><input type="range" id="step" min="1" max="10" value="1" aria-label="Secondi tra un cambio di scena e il successivo"></div>
-      <p class="hint">"Salvate sul controller": l'app divide un giro della coreografia in scene e le salva sulla striscia, che poi le fa girare da sola anche ad app chiusa. Il controller cambia scena al massimo una volta al secondo, quindi si muove a scatti; l'anteprima mostra gli stessi scatti. Per fermarla scegli un altro disegno, un effetto o spegni la striscia.</p></div>
-      <div id="liveOpts" hidden><div class="field"><div class="lab"><span>Invio dal telefono</span></div>
-        <div class="seg" id="fastSeg"><button data-v="0" aria-pressed="true">Con conferme</button><button data-v="1" aria-pressed="false">Veloce</button></div></div>
-      <p class="hint">"Dal telefono": l'app manda un fotogramma dopo l'altro via Bluetooth, più fluido ma solo finché l'app resta aperta, e a volte la striscia si spegne per un attimo. "Veloce" non aspetta la conferma di ogni pezzo del fotogramma: se sotto l'anteprima compaiono errori, torna a "Con conferme". Lo schermo resta acceso mentre la coreografia gira.</p></div>
-    </div>
-    <div class="card" id="pixCard">
-      <h3>Testo e immagini</h3>
-      <p class="hint">Valgono per le coreografie "Testo" e "Immagine": scorrono sulla forma dell'albero presa dalla mappa, un passo ogni "Cambio scena ogni". Lettere e pixel accesi usano il colore A.</p>
-      <div class="field"><div class="lab"><span>Testo</span></div><input type="text" class="txtin" id="txt" maxlength="30" value="BUON NATALE" spellcheck="false" aria-label="Testo da far scorrere"></div>
-      <div class="field"><div class="lab"><span>Immagine</span><span class="val">tocca le caselle per disegnare</span></div>
-        <div class="pxsets" id="pxSets"></div><div class="pxgrid" id="pxGrid" aria-label="Griglia dell'immagine, 8 per 8"></div></div>
-      <div class="field"><div class="lab"><span>Scorrimento</span></div>
-        <div class="seg" id="scrollSeg"><button data-v="h" aria-pressed="true">Orizzontale</button><button data-v="v" aria-pressed="false">Verticale</button><button data-v="a" aria-pressed="false">Attorno</button></div></div>
-      <div class="field"><div class="lab"><span>Sfondo</span></div>
-        <div class="seg" id="bgSeg"><button data-v="1" aria-pressed="true">Spento</button><button data-v="0" aria-pressed="false">Colore B</button></div></div>
-    </div>
-    <input type="hidden" id="scroll" value="h"><input type="hidden" id="around" value="0"><input type="hidden" id="bgoff" value="1"><input type="hidden" id="pix" value="">
-    <input type="hidden" id="ca" value="#ff0000"><input type="hidden" id="cb" value="#00ff40"><input type="hidden" id="fast" value="0"><input type="hidden" id="where" value="ctl">
-  </div>
+        <!-- Subpanel: Effetti Controller -->
+        <div class="subpanel" id="lp-fx" hidden>
+          <div class="fxgrid" id="fx"></div>
+          <div class="card">
+            <div class="field"><div class="lab"><span>Velocità</span><span class="val" id="vFxSpd">80</span></div><input type="range" id="fxspd" min="0" max="100" value="80" aria-label="Velocità degli effetti"></div>
+            <div class="seg" id="fxDirSeg"><button type="button" data-v="0" aria-pressed="true">Normale</button><button type="button" data-v="1" aria-pressed="false">Inversa</button></div>
+            <p class="hint">Effetti integrati nel controller con i 7 colori classici (rosso, arancio, giallo, verde, blu, viola, bianco).</p>
+          </div>
+          <input type="hidden" id="fxbri" value="50"><input type="hidden" id="fxdir" value="0">
+        </div>
 
-  <div class="view" id="sub-map" hidden>
-    <div class="card">
-      <ol class="steps">
-        <li>Abbassa le luci e appoggia il telefono ben fermo, con tutta la decorazione inquadrata.</li>
-        <li>Con la striscia connessa tocca <b>Mappa dal vivo</b>: i LED si accendono uno alla volta (circa un minuto per 200 LED).</li>
-        <li>I LED non visti vengono stimati dai vicini (cerchio vuoto). Trascina un punto per correggerlo.</li>
-      </ol>
-      <div class="cam" id="camBox" hidden><video id="cam" playsinline muted></video></div>
-      <div class="row">
-        <button class="btn acc" id="bLive">Mappa dal vivo</button>
-        <button class="btn" id="bCam">Prova fotocamera</button>
-        <button class="btn" id="bStopMap">Interrompi</button>
+        <!-- Subpanel: Coreografie -->
+        <div class="subpanel" id="lp-choreo" hidden>
+          <div class="card">
+            <div class="lab"><span>In movimento</span><span class="val" id="chActiveName">Tocca per avviare</span></div>
+            <div class="ds-strip" id="dsA"></div>
+            <div class="lab"><span>Fissi</span></div>
+            <div class="ds-strip" id="dsS"></div>
+          </div>
+
+          <div class="card" id="chParamsCard">
+            <div class="grid2">
+              <button type="button" class="cchip" data-for="ca" data-t="Colore A"><i></i><span>Colore A</span></button>
+              <button type="button" class="cchip" data-for="cb" data-t="Colore B"><i></i><span>Colore B</span></button>
+            </div>
+            <div class="field"><div class="lab"><span>Movimento</span></div>
+              <div class="seg" id="aroundSeg"><button type="button" data-v="0" aria-pressed="true">Direzione scelta</button><button type="button" data-v="1" aria-pressed="false">Attorno all'albero</button></div>
+            </div>
+            <div class="field" id="angWrap"><div class="lab"><span>Direzione</span><span class="val" id="vAng">↑ su</span></div><input type="range" id="ang" min="0" max="345" step="15" value="90" aria-label="Direzione"></div>
+            <div class="grid2">
+              <div class="field"><div class="lab"><span>Bande</span><span class="val" id="vBands">6</span></div><input type="range" id="bands" min="2" max="16" value="6" aria-label="Numero di bande"></div>
+              <div class="field"><div class="lab"><span>Ciclo</span><span class="val" id="vPer">6 s</span></div><input type="range" id="per" min="1" max="30" value="6" aria-label="Durata del ciclo"></div>
+            </div>
+            <div class="field"><div class="lab"><span>Modalità animazione</span></div>
+              <div class="seg" id="whereSeg"><button type="button" data-v="ctl" aria-pressed="true">Sul controller</button><button type="button" data-v="live" aria-pressed="false">Live dal telefono</button></div>
+            </div>
+            <div id="ctlOpts">
+              <div class="field"><div class="lab"><span>Cambio scena ogni</span><span class="val" id="vStep">1 s</span></div><input type="range" id="step" min="1" max="10" value="1" aria-label="Secondi tra un cambio di scena e il successivo"></div>
+              <p class="hint">Salva le scene sulla striscia (a scatti di 1 s, resta attiva anche ad app chiusa).</p>
+            </div>
+            <div id="liveOpts" hidden>
+              <div class="field"><div class="lab"><span>Invio pacchetti</span></div>
+                <div class="seg" id="fastSeg"><button type="button" data-v="0" aria-pressed="true">Con conferme</button><button type="button" data-v="1" aria-pressed="false">Veloce</button></div>
+              </div>
+              <p class="hint">Streaming fluido via Bluetooth finché l'app resta aperta e visibile.</p>
+            </div>
+          </div>
+          <input type="hidden" id="cbri" value="60"><input type="hidden" id="around" value="0">
+          <input type="hidden" id="ca" value="#ff0000"><input type="hidden" id="cb" value="#00ff40">
+          <input type="hidden" id="fast" value="0"><input type="hidden" id="where" value="ctl">
+        </div>
+
+        <!-- Subpanel: Testo & Pixel 8x8 (Only shown when selected!) -->
+        <div class="subpanel" id="lp-pix" hidden>
+          <div class="card">
+            <div class="row">
+              <button type="button" class="btn acc" id="bRunText">▶ Avvia Testo</button>
+              <button type="button" class="btn" id="bRunPix">▶ Avvia Immagine 8×8</button>
+            </div>
+            <div class="grid2">
+              <button type="button" class="cchip" data-for="ca" data-t="Colore A"><i></i><span>Colore A</span></button>
+              <button type="button" class="cchip" data-for="cb" data-t="Colore B"><i></i><span>Colore B</span></button>
+            </div>
+            <div class="field"><div class="lab"><span>Testo scorrevole</span></div><input type="text" class="txtin" id="txt" maxlength="30" value="BUON NATALE" spellcheck="false" aria-label="Testo da far scorrere"></div>
+            <div class="field">
+              <div class="lab"><span>Immagine 8×8</span><span class="val">tocca le caselle</span></div>
+              <div class="pxsets" id="pxSets"></div>
+              <div class="pxgrid" id="pxGrid" aria-label="Griglia dell'immagine, 8 per 8"></div>
+            </div>
+            <div class="field"><div class="lab"><span>Scorrimento</span></div>
+              <div class="seg" id="scrollSeg"><button type="button" data-v="h" aria-pressed="true">Orizzontale</button><button type="button" data-v="v" aria-pressed="false">Verticale</button><button type="button" data-v="a" aria-pressed="false">Attorno</button></div>
+            </div>
+            <div class="field"><div class="lab"><span>Sfondo</span></div>
+              <div class="seg" id="bgSeg"><button type="button" data-v="1" aria-pressed="true">Spento</button><button type="button" data-v="0" aria-pressed="false">Colore B</button></div>
+            </div>
+            <p class="hint">Usa la forma della mappa e avanza al ritmo impostato in Coreografie ("Cambio scena ogni" o "Live dal telefono").</p>
+          </div>
+          <input type="hidden" id="scroll" value="h"><input type="hidden" id="bgoff" value="1"><input type="hidden" id="pix" value="">
+        </div>
       </div>
-      <progress id="mapProg" max="1" value="0"></progress>
-      <p class="hint" id="camMsg">La mappa resta salvata in questa app.</p>
-      <details class="opt"><summary>Regolazioni</summary><div>
-        <div class="field"><div class="lab"><span>Tempo per LED</span><span class="val" id="vSlot">350 ms</span></div><input type="range" id="slot" min="150" max="800" step="25" value="350" aria-label="Tempo per LED"></div>
-        <div class="field"><div class="lab"><span>Soglia di rilevamento</span><span class="val" id="vThr">30</span></div><input type="range" id="thr" min="8" max="90" value="30" aria-label="Soglia di rilevamento"></div>
-      </div></details>
-      <details class="opt"><summary>Fotocamera bloccata? Mappa da un video</summary><div>
-        <p class="hint">Inizia a registrare con l'app Fotocamera (va bene anche un secondo telefono), poi tocca <b>Avvia sequenza</b>: dopo un conto alla rovescia la striscia lampeggia tutta una volta per sincronizzarsi, poi accende i LED uno alla volta. Ferma la registrazione e carica il video.</p>
-        <div class="row"><button class="btn" id="bSeq">Avvia sequenza</button><span class="btn filebtn">Carica il video<input type="file" accept="video/*" id="vid" aria-label="Carica il video della sequenza"></span></div>
-      </div></details>
     </div>
-    <canvas class="map" id="mapc" aria-label="Mappa dei LED: tocca un punto per selezionarlo, trascinalo per spostarlo"></canvas>
-    <p class="hint" id="mapInfo"></p>
-    <div class="row">
-      <button class="btn" id="bIdent">Illumina selezionato</button>
-      <button class="btn" id="bInterp">Ricalcola stimati</button>
-    </div>
-    <div class="row">
-      <button class="btn" id="bCopyMap">Copia mappa</button>
-      <button class="btn" id="bImport">Importa mappa</button>
-    </div>
-    <textarea id="mapTxt" hidden placeholder="Incolla qui una mappa copiata in precedenza, poi tocca Importa mappa"></textarea>
-  </div>
-  <div class="card">
-    <h3>Mappa 3D attorno all'albero</h3>
-    <p class="hint">La mappa qui sopra è la vista da davanti. Da sola basta a stimare dove gira ogni luce attorno al tronco: i LED visti stanno davanti, quelli nascosti dietro. Per una posizione più precisa mappa anche gli altri lati, con il telefono alla stessa distanza e alla stessa altezza: <b>Destra</b> = un quarto di giro attorno all'albero verso la tua destra, <b>Dietro</b> = mezzo giro, <b>Sinistra</b> = un quarto di giro verso la tua sinistra. Ogni lato richiede circa un minuto, come la mappa da davanti.</p>
-    <div class="row">
-      <button class="btn" id="bSideR">Destra</button>
-      <button class="btn" id="bSideB">Dietro</button>
-      <button class="btn" id="bSideL">Sinistra</button>
-    </div>
-    <p class="hint" id="info3d"></p>
-    <button class="btn" id="bSideClear">Cancella i lati</button>
-  </div>
-</section>
+  </section>
 
-<style>
-.log{background:var(--bg);border-radius:12px;padding:10px;max-height:320px;overflow:auto;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace}
-.log div{padding:3px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
-.log .err{color:var(--err)}
-.log .rx{color:var(--mute)}
-.kv{display:flex;justify-content:space-between;gap:10px}
-input[type=number]{min-height:48px;width:110px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);padding:0 12px;font-size:16px}
-</style>
-<section class="view" id="v-more" aria-labelledby="t-more" hidden>
-  <h2 id="t-more">Altro</h2>
-  <div class="card" id="installCard">
-    <h3>App sul telefono</h3>
-    <p class="hint" id="installNote">Controllo se l'app si può installare…</p>
-    <button class="btn acc" id="bInstall" hidden>Installa l'app</button>
-  </div>
-  <div class="card">
-    <h3>Striscia</h3>
-    <div class="kv"><span>Dispositivo</span><span class="val" id="devInfo">—</span></div>
-    <div class="kv" style="align-items:center"><label for="cnt">Numero di LED</label><input type="number" id="cnt" min="1" max="1000" value="202"></div>
-    <div class="row"><button class="btn" id="bDisc">Disconnetti</button></div>
-  </div>
-  <div class="card" id="labCard">
-    <h3>Prove sul controller</h3>
-    <p class="hint">Servono a capire se la striscia sa animare un disegno da sola, senza che l'app mandi pacchetti di continuo. Fai una prova alla volta con la striscia in vista e annota cosa succede: resta ferma, scorre, lampeggia, sfuma o si spegne. Le prove usano colori, bande, direzione e luminosità impostati in Show → Coreografie. Le risposte del controller compaiono nel registro qui sotto.</p>
-    <p class="hint"><b>Prova 1.</b> Carica il disegno "Onde" come immagine e poi manda <code>DTARTCY</code> con il valore scelto. Le coreografie usano sempre 1: prova 0, 2, 3, 4… e guarda se l'immagine si muove.</p>
-    <div class="kv" style="align-items:center"><label for="tCy">Valore di DTARTCY</label><input type="number" id="tCy" min="0" max="255" value="2"></div>
-    <button class="btn" id="bTestCy">Prova 1: immagine e DTARTCY</button>
-    <p class="hint"><b>Prova 2.</b> Avvia un effetto della scheda Effetti con una tavolozza scelta qui: metà colore A e metà colore B, invece dei 7 colori soliti. Se vedi solo A e B, il controller accetta la tavolozza; se vedi i 7 colori soliti, l'ha ignorata. Comincia con 7 colori, poi aumenta (16, 32, 64…) per trovare il massimo. Cerca anche un effetto che faccia scorrere i colori lungo la striscia.</p>
-    <div class="kv" style="align-items:center"><label for="tColors">Numero di colori (2–255)</label><input type="number" id="tColors" min="2" max="255" value="7"></div>
-    <div class="kv" style="align-items:center"><label for="tFx">Effetto (1–10)</label><input type="number" id="tFx" min="1" max="10" value="1"></div>
-    <div class="kv" style="align-items:center"><label for="tSpd">Velocità (0–100)</label><input type="number" id="tSpd" min="0" max="100" value="50"></div>
-    <div class="kv" style="align-items:center"><label for="tDir">Direzione (0 o 1)</label><input type="number" id="tDir" min="0" max="1" value="0"></div>
-    <button class="btn" id="bTestMult">Prova 2: effetto con i colori A e B</button>
-    <p class="hint"><b>Prova 3.</b> Accende tutta la striscia con il colore A usando un "modo" del comando <code>DOOD</code>. Il 2 è il colore fisso; lo 0 è quello di "Scintillio". Prova anche 1, 3, 4, 5.</p>
-    <div class="kv" style="align-items:center"><label for="tMode">Modo</label><input type="number" id="tMode" min="0" max="255" value="1"></div>
-    <div class="kv" style="align-items:center"><label for="tMSpd">Velocità (0–100)</label><input type="number" id="tMSpd" min="0" max="100" value="60"></div>
-    <button class="btn" id="bTestMode">Prova 3: tutta la striscia in un modo</button>
-    <p class="hint"><b>Prova 4.</b> Usa il modo e la velocità della prova 3, ma accende i LED uno dopo l'altro lungo la direzione di "Onde", distribuendo le partenze sul tempo scelto. Se ogni LED pulsa con un ritmo suo, che parte da quando riceve il comando, vedrai un'onda che continua a scorrere da sola anche dopo la fine dell'invio. Se dopo l'invio i LED pulsano tutti insieme, il controller li tiene sincronizzati.</p>
-    <div class="kv" style="align-items:center"><label for="tSpread">Partenze distribuite su (secondi)</label><input type="number" id="tSpread" min="0.5" max="30" step="0.5" value="3"></div>
-    <button class="btn" id="bTestWave">Prova 4: partenze sfalsate</button>
-    <p class="hint"><b>Prova 5.</b> Salva sul controller un ciclo di scene che poi gira da solo, come i preferiti in ciclo dell'app originale (<code>SPLAY</code>, una riga per scena, <code>SPLACP</code>, <code>STARTCY</code>). Le scene già scritte sono quelle del tuo log: gli effetti 7 e 8 ogni 10 secondi. Prima prova così com'è; poi accorcia la durata (1 s); poi cambia i byte di una scena: il secondo è il numero dell'effetto, il primo forse il tipo di scena (prova 2, 3… dopo aver caricato "Onde" con la prova 1, per vedere se una scena può essere un disegno). Lascia vuota la terza scena se non serve.</p>
-    <div class="kv" style="align-items:center"><label for="tScDur">Durata di ogni scena (secondi)</label><input type="number" id="tScDur" min="1" max="65535" value="10"></div>
-    <div class="kv" style="align-items:center"><label for="tSc1">Scena 1 (12 byte)</label><input type="text" id="tSc1" value="01 07 01 32 50 02 df 00 00 ff ff ff" spellcheck="false"></div>
-    <div class="kv" style="align-items:center"><label for="tSc2">Scena 2 (12 byte)</label><input type="text" id="tSc2" value="01 08 01 32 50 02 ee 00 00 ff ff ff" spellcheck="false"></div>
-    <div class="kv" style="align-items:center"><label for="tSc3">Scena 3 (12 byte)</label><input type="text" id="tSc3" value="" spellcheck="false"></div>
-    <button class="btn" id="bTestPlay">Prova 5: ciclo di scene sul controller</button>
-    <p class="hint"><b>Prova 6.</b> Salva sul controller la coreografia in movimento come ciclo di disegni, come fa l'app originale con i disegni preferiti (scene di tipo 4): divide un giro della coreografia in tanti fotogrammi quante sono le scene e poi il controller li fa girare da solo, anche col telefono spento. Usa la coreografia avviata per ultima nella scheda Show (altrimenti "Onde") con i suoi colori, bande, durata del ciclo e luminosità. Comincia con 6 scene da 1 secondo e "Onde" a 6 bande; poi aumenta le scene e prova coreografie con più colori, come l'arcobaleno, per trovare i limiti. Il registro dice quanti tratti ha ogni scena e cosa risponde il controller.</p>
-    <div class="kv" style="align-items:center"><label for="tPlN">Numero di scene (2–255)</label><input type="number" id="tPlN" min="2" max="255" value="6"></div>
-    <div class="kv" style="align-items:center"><label for="tPlDur">Durata di ogni scena (secondi)</label><input type="number" id="tPlDur" min="0" max="65535" step="0.1" value="1"></div>
-    <div class="kv" style="align-items:center"><label for="tPlUnit">La durata si conta in</label><select id="tPlUnit"><option value="1">secondi (come l'app originale)</option><option value="10">decimi di secondo</option><option value="100">centesimi di secondo</option><option value="1000">millesimi di secondo</option></select></div>
-    <p class="hint">Nei log dell'app originale la durata è un numero intero di 2 byte e 10 vale 10 secondi. Per provare durate sotto il secondo, scegli qui un'unità più piccola: l'app manda la durata moltiplicata (0,5 s in decimi diventa 5). Se il controller conta in secondi, quel 5 durerà 5 secondi; se le scene vanno più veloci, abbiamo trovato un'unità o un byte che lo cambia. Prova anche 0.</p>
-    <button class="btn" id="bTestDraw">Prova 6: coreografia come ciclo di disegni</button>
-  </div>
-  <div class="card">
-    <div class="row" style="justify-content:space-between"><h3>Registro pacchetti</h3><button class="btn" id="bCopy" style="flex:0 0 auto">Copia</button></div>
-    <p class="hint" id="self">Verifica della cifratura…</p>
-    <div class="log" id="log" aria-live="polite"></div>
-    <p class="hint">Protocollo: AES-128-ECB con la chiave fissa dell'app, comandi su <code>…9600</code>, colori in chiaro su <code>…960a</code>, risposte su <code>…9601</code> nel servizio <code>0xFFF0</code>. Il servizio OTA <code>0xAE00</code> non viene mai toccato.</p>
-  </div>
-</section>
+  <!-- ==================== TAB 2: DISEGNA ==================== -->
+  <section class="view" id="v-paint" aria-labelledby="t-paint" hidden>
+    <div class="row" style="justify-content:space-between">
+      <h2 id="t-paint">Disegna</h2>
+      <div class="seg" id="paintViewSeg" style="width:auto">
+        <button type="button" data-v="map" aria-pressed="true">Sulla Mappa</button>
+        <button type="button" data-v="grid" aria-pressed="false">Griglia LED</button>
+      </div>
+    </div>
+
+    <div class="paint-grid">
+      <!-- Left / Top Canvas or Grid -->
+      <div style="display:grid;gap:10px">
+        <div id="paintMapWrap" class="paint-stage">
+          <div style="position:absolute;top:8px;left:8px;right:8px;z-index:4;display:flex;justify-content:space-between;align-items:center;pointer-events:none">
+            <div class="seg" id="paintAngleSeg" style="pointer-events:auto;background:rgba(15,18,26,.85)">
+              <button type="button" data-v="0" aria-pressed="true">Davanti</button>
+              <button type="button" data-v="90" aria-pressed="false">Destra</button>
+              <button type="button" data-v="180" aria-pressed="false">Dietro</button>
+              <button type="button" data-v="270" aria-pressed="false">Sinistra</button>
+            </div>
+            <div class="seg" id="brushRadSeg" style="pointer-events:auto;background:rgba(15,18,26,.85)">
+              <button type="button" data-v="14" aria-pressed="false">S</button>
+              <button type="button" data-v="26" aria-pressed="true">M</button>
+              <button type="button" data-v="44" aria-pressed="false">L</button>
+            </div>
+          </div>
+          <canvas class="paint-cv" id="paintCv" aria-label="Disegna direttamente sui LED della mappa"></canvas>
+          <div id="paintNoMap" class="hint" style="padding:10px 12px;border-top:1px solid rgba(255,255,255,.1);display:flex;justify-content:space-between;align-items:center;gap:8px;color:#cbd5e1" hidden>
+            <span>Nessuna mappa salvata: disegni sul filo stimato.</span>
+            <button type="button" class="btn sm acc" id="bGoScanFromPaint">Apri Scan 3D</button>
+          </div>
+        </div>
+
+        <div id="paintGridWrap" hidden style="display:grid;gap:8px">
+          <p class="hint">Tocca o trascina sui singoli LED (0 = vicino al controller). Il primo tocco entra in modalità disegno.</p>
+          <div class="leds" id="leds"></div>
+        </div>
+      </div>
+
+      <!-- Right / Bottom Paint Tools -->
+      <div style="display:grid;gap:12px">
+        <div class="card">
+          <div class="seg" id="toolSeg"><button type="button" data-v="brush" aria-pressed="true">Pennello</button><button type="button" data-v="erase" aria-pressed="false">Gomma</button></div>
+          <div class="sw" id="sw2"></div>
+          <details class="opt"><summary>Luce e movimento</summary><div>
+            <div class="field"><div class="lab"><span>Luce</span><span class="val" id="vPl">50 %</span></div><input type="range" id="pl" min="1" max="100" value="50" aria-label="Luce del pennello"></div>
+            <div class="seg" id="pmSeg"><button type="button" data-v="2" aria-pressed="true">Fisso</button><button type="button" data-v="1" aria-pressed="false">Respiro</button><button type="button" data-v="0" aria-pressed="false">Lampeggio</button></div>
+            <div class="field"><div class="lab"><span>Velocità movimento</span><span class="val" id="vPs">50</span></div><input type="range" id="ps" min="1" max="100" value="50" aria-label="Velocità del movimento"></div>
+          </div></details>
+        </div>
+
+        <div class="row">
+          <button type="button" class="btn" id="bFill">Riempi tutto</button>
+          <button type="button" class="btn" id="bClear">Cancella</button>
+        </div>
+        <div class="row">
+          <button type="button" class="btn pri" id="bSave">Salva disegno</button>
+          <button type="button" class="btn" id="bDrop">Annulla disegno</button>
+        </div>
+      </div>
+    </div>
+    <input type="hidden" id="pc" value="#ff0000"><input type="hidden" id="pm" value="2"><input type="hidden" id="tool" value="brush">
+  </section>
+
+  <!-- ==================== TAB 3: SCAN STUDIO 3D ==================== -->
+  <section class="view" id="v-scan" aria-labelledby="t-scan" hidden>
+    <div class="row" style="justify-content:space-between">
+      <h2 id="t-scan">Scan Studio 3D</h2>
+      <span class="badge" id="scan3dSummary">Nessuna mappa</span>
+    </div>
+
+    <!-- 4-Side Compass -->
+    <div class="compass" id="sideCompass" role="group" aria-label="Lati della decorazione">
+      <button type="button" class="side-btn" data-side="f" aria-pressed="true">
+        <span class="sn">Davanti</span><span class="ss" id="st-f">○ Vuoto</span>
+      </button>
+      <button type="button" class="side-btn" data-side="r" aria-pressed="false">
+        <span class="sn">Destra</span><span class="ss" id="st-r">○ Vuoto</span>
+      </button>
+      <button type="button" class="side-btn" data-side="b" aria-pressed="false">
+        <span class="sn">Dietro</span><span class="ss" id="st-b">○ Vuoto</span>
+      </button>
+      <button type="button" class="side-btn" data-side="l" aria-pressed="false">
+        <span class="sn">Sinistra</span><span class="ss" id="st-l">○ Vuoto</span>
+      </button>
+    </div>
+
+    <div class="scan-grid">
+      <!-- Unified Viewport: 3D Orbit Inspector / Side 2D / Live AR Camera -->
+      <div style="display:grid;gap:10px">
+        <div class="scan-viewport">
+          <div class="scan-viewport-top">
+            <div class="stage-seg" id="scanViewSeg" style="background:rgba(15,18,26,.85)">
+              <button type="button" data-v="3d" aria-pressed="true">Ispettore 3D</button>
+              <button type="button" data-v="side" aria-pressed="false">Vista Lato</button>
+              <button type="button" data-v="cam" aria-pressed="false">Camera AR</button>
+            </div>
+            <button type="button" class="stage-btn" id="bGhostToggle" style="background:rgba(15,18,26,.85)" hidden>Sagoma: ON</button>
+          </div>
+
+          <div class="scan-media" id="scanMedia">
+            <video id="cam" playsinline muted hidden></video>
+            <canvas class="map" id="mapc" aria-label="Mappa dei LED e anteprima AR"></canvas>
+          </div>
+
+          <div class="scan-viewport-hud">
+            <span class="stage-pill" id="scanHudLeft">Vista 3D · trascina per ruotare</span>
+            <button type="button" class="stage-btn" id="bScanPrevFx" style="background:rgba(15,18,26,.85)">▶ Simula 3D</button>
+          </div>
+        </div>
+
+        <progress id="mapProg" max="1" value="0"></progress>
+        <p class="hint" id="camMsg">Scegli un lato sopra, attiva la Camera AR per verificare la soglia al buio e avvia lo scan.</p>
+        <p class="hint" id="mapInfo"></p>
+      </div>
+
+      <!-- Scan Actions & Side Controls -->
+      <div style="display:grid;gap:12px">
+        <div class="card">
+          <div class="row" style="justify-content:space-between">
+            <div>
+              <h3 id="sideCardTitle">Lato: Davanti (0°)</h3>
+              <p class="hint" id="sideCardDesc">Vista principale. Scansiona per primo questo lato.</p>
+            </div>
+            <button type="button" class="btn sm danger" id="bDelSide">Elimina lato</button>
+          </div>
+
+          <div class="row">
+            <button type="button" class="btn" id="bCam">Attiva Camera</button>
+            <button type="button" class="btn acc" id="bLive">Avvia Scan Lato</button>
+            <button type="button" class="btn" id="bStopMap" hidden>Interrompi</button>
+          </div>
+
+          <div class="field">
+            <div class="lab"><span>Soglia rilevamento (live AR)</span><span class="val" id="vThr">30</span></div>
+            <input type="range" id="thr" min="8" max="90" value="30" aria-label="Soglia di rilevamento">
+          </div>
+          <div class="field">
+            <div class="lab"><span>Tempo per LED</span><span class="val" id="vSlot">350 ms</span></div>
+            <input type="range" id="slot" min="150" max="800" step="25" value="350" aria-label="Tempo per LED">
+          </div>
+
+          <details class="opt"><summary>Scansiona questo lato da un video</summary><div>
+            <p class="hint">Registra un video del lato scelto (anche da un secondo telefono), tocca <b>Avvia sequenza</b>, poi carica il video.</p>
+            <div class="row">
+              <button type="button" class="btn" id="bSeq">Avvia sequenza</button>
+              <span class="btn filebtn">Carica video<input type="file" accept="video/*" id="vid" aria-label="Carica il video della sequenza"></span>
+            </div>
+          </div></details>
+        </div>
+
+        <div class="card">
+          <h3>Modifica punti &amp; Backup</h3>
+          <div class="row">
+            <button type="button" class="btn" id="bIdent">Illumina selezionato</button>
+            <button type="button" class="btn" id="bInterp">Ricalcola stimati</button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn" id="bCopyMap">Copia mappa</button>
+            <button type="button" class="btn" id="bImport">Importa mappa</button>
+          </div>
+          <textarea id="mapTxt" hidden placeholder="Incolla qui una mappa JSON esportata in precedenza, poi tocca Importa mappa"></textarea>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 4: ALTRO ==================== -->
+  <section class="view" id="v-more" aria-labelledby="t-more" hidden>
+    <h2 id="t-more">Impostazioni</h2>
+
+    <div class="card">
+      <h3>Aspetto</h3>
+      <div class="seg" id="themeSeg">
+        <button type="button" data-v="auto" aria-pressed="true">Automatico</button>
+        <button type="button" data-v="dark" aria-pressed="false">Scuro</button>
+        <button type="button" data-v="light" aria-pressed="false">Chiaro</button>
+      </div>
+    </div>
+
+    <div class="card" id="installCard">
+      <h3>App sul telefono</h3>
+      <p class="hint" id="installNote">Controllo se l'app si può installare…</p>
+      <button type="button" class="btn acc" id="bInstall" hidden>Installa l'app</button>
+    </div>
+
+    <div class="card">
+      <h3>Striscia &amp; Bluetooth</h3>
+      <div class="kv"><span>Dispositivo</span><span class="val" id="devInfo">—</span></div>
+      <div class="kv"><label for="cnt">Numero di LED</label><input type="number" id="cnt" min="1" max="1000" value="202"></div>
+      <div class="row"><button type="button" class="btn" id="bDisc">Disconnetti</button></div>
+    </div>
+
+    <div class="card">
+      <details class="opt" style="border:0;padding:0">
+        <summary>Diagnostica &amp; Registro pacchetti BLE</summary>
+        <div>
+          <div class="row" style="justify-content:space-between">
+            <p class="hint" id="self">Verifica della cifratura…</p>
+            <button type="button" class="btn sm" id="bCopy" style="flex:0 0 auto">Copia log</button>
+          </div>
+          <div class="log" id="log" aria-live="polite"></div>
+          <p class="hint">Servizio <code>0xFFF0</code> · AES-128-ECB su <code>…9600</code>, stream in chiaro su <code>…960a</code>, notifiche su <code>…9601</code>.</p>
+        </div>
+      </details>
+    </div>
+  </section>
 </main>
 
-<style>
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:color-mix(in srgb,var(--sf) 92%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
-.tabs .in{max-width:720px;margin:0 auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
-.tabs button{border:0;background:none;display:grid;justify-items:center;gap:3px;min-height:58px;padding:4px 0;font-size:13px;font-weight:650;color:var(--mute)}
-.tabs .ic{display:grid;place-items:center;width:58px;height:32px;border-radius:16px;transition:background .2s}
-.tabs svg{width:23px;height:23px}
-.tabs button[aria-current=page]{color:var(--ink)}
-.tabs button[aria-current=page] .ic{background:var(--acc);color:#0b0b0b}
-.toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));z-index:50;transform:translate(-50%,16px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:14px;font-size:15px;font-weight:550;width:max-content;max-width:min(92vw,520px);transition:opacity .2s,transform .2s;box-shadow:0 6px 24px #0004}
-.toast.on{opacity:1;transform:translate(-50%,0)}
-.toast.err{background:var(--err);color:#fff}
-.sheet{position:fixed;inset:0;z-index:60;background:#0000;display:flex;align-items:flex-end;justify-content:center;transition:background .2s}
-.sheet.open{background:#0009}
-.sheet .card{width:min(100%,520px);border-radius:26px 26px 0 0;padding:10px 16px calc(16px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .25s ease-out}
-.sheet.open .card{transform:none}
-.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 4px}
-</style>
 <nav class="tabs" aria-label="Sezioni"><div class="in">
-  <button data-v="color" aria-current="page"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-2 0-.6-.3-1-.6-1.4-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.3A4.8 4.8 0 0 0 21 9.5C21 5.9 17 3 12 3Z"/><circle cx="7.5" cy="11" r="1.3" fill="currentColor"/><circle cx="10.5" cy="7" r="1.3" fill="currentColor"/><circle cx="15.5" cy="7.5" r="1.3" fill="currentColor"/></svg></span>Colore</button>
-  <button data-v="fx"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></svg></span>Effetti</button>
-  <button data-v="paint"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L11 15.8 8.2 13Z"/><path d="M8.2 13a3.5 3.5 0 0 0-4.7 3.3c0 1.7-1 2.7-2 3.2 1.4 1.1 3.3 1.5 5 1.1a4 4 0 0 0 4.5-4.8"/></svg></span>Disegna</button>
-  <button data-v="show"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3 6H9Z"/><path d="M12 8l5 7H7Z"/><path d="M12 15l7 6H5Z"/><circle cx="9" cy="12" r=".6" fill="currentColor"/><circle cx="15" cy="18" r=".6" fill="currentColor"/></svg></span>Show</button>
-  <button data-v="more"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></span>Altro</button>
+  <button type="button" data-v="lights" aria-current="page"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></svg></span>Luci</button>
+  <button type="button" data-v="paint"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L11 15.8 8.2 13Z"/><path d="M8.2 13a3.5 3.5 0 0 0-4.7 3.3c0 1.7-1 2.7-2 3.2 1.4 1.1 3.3 1.5 5 1.1a4 4 0 0 0 4.5-4.8"/></svg></span>Disegna</button>
+  <button type="button" data-v="scan"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3 6H9Z"/><path d="M12 8l5 7H7Z"/><path d="M12 15l7 6H5Z"/></svg></span>Scan 3D</button>
+  <button type="button" data-v="more"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></span>Altro</button>
 </div></nav>
+
 <div class="toast" id="toast" role="status"></div>
 <div class="sheet" id="sheet" hidden>
   <div class="card" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
@@ -381,7 +641,7 @@ input[type=number]{min-height:48px;width:110px;border:1.5px solid var(--line);bo
     <h3 id="sheetTitle">Colore</h3>
     <div class="wheelbox" id="wheel2"><canvas></canvas><i class="knob"></i></div>
     <div class="sw" id="sheetSw"></div>
-    <button class="btn pri" id="sheetDone">Fatto</button>
+    <button type="button" class="btn pri" id="sheetDone">Fatto</button>
   </div>
 </div>
 
@@ -406,7 +666,7 @@ const M=[2,3,1,1],MI=[14,11,13,9];
 function enc(b){const s=Uint8Array.from(b);ark(s,0);for(let r=1;r<10;r++){for(let i=0;i<16;i++)s[i]=S[s[i]];shift(s);mix(s,M);ark(s,r)}for(let i=0;i<16;i++)s[i]=S[s[i]];shift(s);ark(s,10);return s}
 function dec(b){const s=Uint8Array.from(b);ark(s,10);for(let r=9;r>0;r--){shift(s,1);for(let i=0;i<16;i++)s[i]=SI[s[i]];ark(s,r);mix(s,MI)}shift(s,1);for(let i=0;i<16;i++)s[i]=SI[s[i]];ark(s,0);return s}
 
-/* ---------- Comandi (16 byte prima della cifratura) ---------- */
+/* ---------- Comandi BLE (16 byte prima della cifratura) ---------- */
 const asc=t=>[...t].map(c=>c.charCodeAt(0));
 const pkt=a=>{const b=new Uint8Array(16);b.set(a.slice(0,16));return b};
 const named=(n,args=[],len)=>pkt([len??n.length+args.length,...asc(n),...args]);
@@ -439,11 +699,23 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const store={get(k,d){try{const v=localStorage.getItem('ledctl.'+k);return v===null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem('ledctl.'+k,JSON.stringify(v))}catch{}}};
 const dpr=()=>Math.min(2,window.devicePixelRatio||1);
 const inFrame=(()=>{try{return window.top!==window.self}catch{return true}})();
+function syncBarHeight(){document.documentElement.style.setProperty('--bar-h',$('topBar').offsetHeight+'px')}
+addEventListener('resize',syncBarHeight);
 
-/* verifica contro la cattura dell'utente (02:10:02 e 02:09:36) */
+/* Verifica AES-128 */
 {const a=hex(enc(P.dood(0,2,100,[255,255,255],50))).slice(0,8),b=hex(enc(P.den())).slice(0,8),c=hex(dec(enc(P.den())));
  const ok=a==='BC 2A 8B'&&b==='CB E9 30'&&c===hex(P.den());
- $('self').textContent=ok?'Cifratura verificata: i pacchetti generati qui coincidono con quelli catturati dalla tua app (DOOD LED 0 → BC 2A 8B, DEN → CB E9 30).':'Attenzione: la verifica della cifratura non torna, i comandi potrebbero non funzionare.';}
+ $('self').textContent=ok?'Cifratura AES-128 verificata (DOOD→BC 2A 8B, DEN→CB E9 30).':'Attenzione: verifica cifratura fallita.';}
+
+/* ---------- Tema ---------- */
+let themePref=store.get('theme','auto');
+function applyTheme(t){
+  themePref=t;store.set('theme',t);
+  const root=document.documentElement;
+  if(t==='auto')root.removeAttribute('data-theme');else root.setAttribute('data-theme',t);
+  const dark=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
+  $('metaTheme').content=dark?'#0b0d12':'#f3f4f7';
+}
 
 /* ---------- Bluetooth ---------- */
 const SVC=0xfff0,U='d44bc439-abfd-45a2-b575-9254161296';
@@ -463,9 +735,9 @@ async function send(plain,label,quiet){const c=enc(plain);
 function setState(s){const b=$('bConn');b.dataset.s=s;const nm=(dev&&dev.name)||store.get('devName','');
   $('connTxt').textContent=s==='on'?(nm||'Connessa'):s==='busy'?'Connessione…':(nm&&!useChooser?'Riconnetti':'Connetti');
   $('devInfo').textContent=s==='on'?nm+' · connessa':nm?nm+' · non connessa':'—';$('bDisc').disabled=s!=='on'}
-function banner(t){const el=$('btBanner');el.hidden=!t;el.textContent=t||''}
-function btMsg(blocked){banner(!navigator.bluetooth?'Questo browser non ha il Bluetooth web: usa Chrome o Edge su Android, Windows o macOS (non funziona su iPhone né su Firefox).':
-  blocked?'Il Bluetooth è bloccato quando la pagina è dentro un riquadro: apri l\'app installata o la pagina direttamente in Chrome.':'')}
+function banner(t){const el=$('btBanner');el.hidden=!t;el.textContent=t||'';syncBarHeight()}
+function btMsg(blocked){banner(!navigator.bluetooth?'Web Bluetooth non disponibile: usa Chrome/Edge su Android, Windows o macOS.':
+  blocked?'Bluetooth bloccato in un riquadro: apri la pagina direttamente in Chrome o dall\'app installata.':'')}
 const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('tempo scaduto')),ms))]);
 async function knownDevice(){try{if(!navigator.bluetooth||!navigator.bluetooth.getDevices)return null;const ds=await navigator.bluetooth.getDevices(),id=store.get('devId',null);
   return ds.find(d=>d.id===id)||ds.find(d=>/^(ISP|IDL|ULK)-/.test(d.name||''))||null}catch{return null}}
@@ -499,18 +771,11 @@ $('bDisc').onclick=()=>{if(dev&&dev.gatt.connected){userDisc=true;dev.gatt.disco
   let av=true;try{av=await navigator.bluetooth.getAvailability()}catch{}
   if(!av)banner('Il Bluetooth sembra spento o non disponibile su questo dispositivo.');setState('off')})();
 
-/* ---------- Anteprima in alto ---------- */
-const stripEl=$('strip');stripEl.innerHTML='<i></i>'.repeat(30);
-const dots=[...stripEl.children];
-let power=store.get('power',true),mode='solid',fxId=null;
-function preview(kind){if(!power)kind='off';stripEl.classList.toggle('fx',kind==='fx');
-  dots.forEach((d,i)=>{let c;
-    if(kind==='off')c=null;
-    else if(kind==='fx')c=PALETTE[i%7];
-    else if(kind==='paint'){const k=Math.floor(i*cells.length/30);c=cells[k]&&cells[k].some(v=>v)?cells[k]:null}
-    else{const st=+$('style').value;c=st&&i%2?rgb($('c2').value):rgb($('c1').value);const f=$('bri').value/100;c=c.map(v=>v*(.35+.65*f)|0)}
-    d.style.background=c?css(c):'';d.style.boxShadow=c?`0 0 10px ${css(c)}`:'none'})}
-function setPower(on){power=on;store.set('power',on);$('bPower').setAttribute('aria-pressed',String(on));preview(mode)}
+/* ---------- Stato globale e Power ---------- */
+let power=store.get('power',true),mode=store.get('mode','solid'),lightTab=store.get('lightTab','solid'),fxId=store.get('fxId',1);
+let stageView=store.get('stageView','3d');
+let orbitYaw=0.35,orbitPitch=0.14;
+function setPower(on){power=on;store.set('power',on);$('bPower').setAttribute('aria-pressed',String(on));kickPrev()}
 $('bPower').onclick=()=>{buzz(15);const on=!power;if(!on)stopAnim();q(()=>send(P.turn(on),'TURN '+(on?'on':'off')));setPower(on);toast(on?'Striscia accesa':'Striscia spenta')};
 
 /* ---------- Controlli riutilizzabili ---------- */
@@ -541,7 +806,7 @@ function Wheel(box,onInput,onEnd){const cv=box.querySelector('canvas'),kn=box.qu
   for(const ev of ['pointerup','pointercancel'])box.addEventListener(ev,()=>{if(down){down=false;onEnd&&onEnd()}});
   return{draw,set(c){const [h,s]=rgb2hsv(c);hs=[h,s];place()}}}
 
-/* ---------- Scheda colori ---------- */
+/* ---------- Sheet Ruota Colori ---------- */
 let sheetInput=null;
 const W2=Wheel($('wheel2'),c=>{if(sheetInput)set(sheetInput.id,toHex(c));sheetSw.mark()},()=>{if(sheetInput)addRecent(sheetInput.value)});
 const sheetSw=swatches($('sheetSw'),()=>sheetInput||$('pc'),null);
@@ -560,20 +825,24 @@ const activeC=()=>$(which==='2'?'c2':'c1');
 function latest(fn){let pend=false,busy=false;return()=>{pend=true;if(busy)return;busy=true;(async()=>{while(pend){pend=false;await q(fn);await sleep(70)}busy=false})()}}
 const sendSolid=latest(async()=>{const st=+$('style').value,c1=rgb($('c1').value),c2=st?rgb($('c2').value):c1;
   await send(P.sgls(st,+$('dir').value,+$('spd').value,c1,c2,+$('bri').value),'SGLS '+(st?'stile '+(st+1):'tinta unita')+' '+$('c1').value+' '+$('bri').value+'%');drawing=false;sent=[]});
-function solid(){stopAnim();mode='solid';fxId=null;markFx();labels();remember();if(!power)setPower(true);preview('solid');sendSolid()}
+function solid(){stopAnim();mode='solid';store.set('mode','solid');markFx();markDs();labels();remember();if(!power)setPower(true);syncQuickBri();kickPrev();sendSolid()}
 function showNow(){const v=activeC().value;$('hexNow').textContent=v.toUpperCase();document.documentElement.style.setProperty('--led',v);
-  $('bri').style.setProperty('--track',`linear-gradient(90deg,#000,${v})`)}
+  $('qBri').style.setProperty('--track',`linear-gradient(90deg,#111,${v})`)}
 const W1=Wheel($('wheel1'),c=>{activeC().value=toHex(c);showNow();sw1.mark();solid()},()=>addRecent(activeC().value));
 const sw1=swatches($('sw1'),activeC,()=>{W1.set(rgb(activeC().value));showNow();addRecent(activeC().value)});
 for(const id of ['c1','c2'])$(id).addEventListener('input',()=>{showNow();solid()});
 const markWhich=seg($('which'),{get value(){return which},set value(v){which=v}},()=>{W1.set(rgb(activeC().value));showNow();sw1.mark()});
-$('styleChips').innerHTML=['Tinta unita',...[...Array(9)].map((_,i)=>'Stile '+(i+2))].map((n,i)=>`<button class="chip" data-v="${i}" aria-pressed="false">${n}</button>`).join('');
-const markStyle=seg($('styleChips'),$('style'),()=>{$('which').hidden=$('style').value==='0';if($('style').value==='0'&&which==='2'){which='1';markWhich();W1.set(rgb($('c1').value));showNow()}solid()});
+$('styleChips').innerHTML=['Tinta unita',...[...Array(9)].map((_,i)=>'Stile '+(i+2))].map((n,i)=>`<button type="button" class="chip" data-v="${i}" aria-pressed="false">${n}</button>`).join('');
+const markStyle=seg($('styleChips'),$('style'),()=>{
+  const isSolid=$('style').value==='0';
+  $('which').hidden=isSolid;$('styleSpeedWrap').hidden=isSolid;$('dirSeg').hidden=isSolid;
+  if(isSolid&&which==='2'){which='1';markWhich();W1.set(rgb($('c1').value));showNow()}
+  solid()
+});
 seg($('dirSeg'),$('dir'),solid);
-$('bri').addEventListener('input',()=>{labels();remember();solid()});
 $('spd').addEventListener('input',()=>{labels();remember();solid()});
 
-/* ---------- Effetti ---------- */
+/* ---------- Effetti Controller ---------- */
 const FX=[1,2,3,4,5,6,7,8,9,0];
 $('fx').innerHTML=FX.map((id,i)=>{const p=k=>css(PALETTE[(i+k)%7]);return`<button type="button" class="fxc" data-id="${id}" aria-pressed="false" style="--g:linear-gradient(${i*36}deg,${p(0)},${p(2)},${p(4)})"><span>Effetto ${i+1}</span></button>`}).join('');
 function markFx(){$('fx').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(mode==='fx'&&+b.dataset.id===fxId)))}
@@ -584,36 +853,89 @@ async function colourFrames(pct,pal=PALETTE){
   for(const f of frames){
     if(!cCol){log('Colori effetto (non inviati)  '+hex(f),'rx');continue}
     const ack=waitAck(t=>/MULTREOK|MULTCPOK/.test(t)),done=waitAck(t=>t.startsWith('MULTCPOK'),1100);
-    try{await wr(cCol,f)}catch(e){if(big){big=false;log('Frame da 98 byte rifiutato, passo a frame da 20 byte');return colourFrames(pct,pal)}throw e}
+    try{await wr(cCol,f)}catch(e){if(big){big=false;log('Frame da 98 byte rifiutato, passo a 20 byte');return colourFrames(pct,pal)}throw e}
     log('→ colori effetto (in chiaro su 960a)  '+hex(f));
     await ack;if(await Promise.race([done,sleep(0).then(()=>null)]))break}}
 const sendFx=latest(async()=>{const pct=+$('fxbri').value,ack=waitAck(t=>t.startsWith('MULTOK'));
   await send(P.mult(fxId,+$('fxdir').value,+$('fxspd').value,PALETTE.length,pct),'MULT effetto '+(FX.indexOf(fxId)+1)+' '+pct+'%');
   if(cCmd)await ack;await colourFrames(pct);drawing=false;sent=[]});
-$('fx').onclick=e=>{const b=e.target.closest('button');if(!b)return;buzz();stopAnim();mode='fx';fxId=+b.dataset.id;markFx();if(!power)setPower(true);preview('fx');sendFx()};
-for(const id of ['fxbri','fxspd'])$(id).addEventListener('input',()=>{labels();remember();if(mode==='fx')sendFx()});
+$('fx').onclick=e=>{const b=e.target.closest('button');if(!b)return;buzz();stopAnim();mode='fx';fxId=+b.dataset.id;store.set('mode','fx');store.set('fxId',fxId);markFx();markDs();if(!power)setPower(true);syncQuickBri();kickPrev();sendFx()};
+$('fxspd').addEventListener('input',()=>{labels();remember();if(mode==='fx')sendFx()});
 seg($('fxDirSeg'),$('fxdir'),()=>{remember();if(mode==='fx')sendFx()});
 
-/* ---------- Disegna ---------- */
-let cells=[],drawing=false;
-const ledsEl=$('leds');
+/* ---------- Disegna (Mappa 2D/3D + Griglia LED) ---------- */
+let cells=[],drawing=false,paintView='map',paintAngle=0,brushRad=26;
+const ledsEl=$('leds'),paintCv=$('paintCv');
 function build(){G=null;const n=Math.max(1,Math.min(1000,+$('cnt').value||1));cells=[...Array(n)].map((_,i)=>cells[i]||[0,0,0]);
-  ledsEl.innerHTML=cells.map((_,i)=>`<b data-i="${i}">${i}</b>`).join('');cells.forEach((c,i)=>paintCell(i))}
+  ledsEl.innerHTML=cells.map((_,i)=>`<b data-i="${i}">${i}</b>`).join('');cells.forEach((c,i)=>paintCell(i));drawPaintMap()}
 function paintCell(i){const b=ledsEl.children[i];if(!b)return;const c=cells[i],lit=c.some(v=>v);b.style.background=lit?css(c):'';b.style.setProperty('--c',lit?css(c):'transparent');b.classList.toggle('lit',lit)}
 const pend=new Map();let pumping=false;
 function brush(){const erase=$('tool').value==='erase';return{c:erase?[0,0,0]:rgb($('pc').value),light:+$('pl').value,m:erase?2:+$('pm').value,s:(erase||+$('pm').value===2)?100:+$('ps').value}}
-async function enterDraw(){if(drawing)return;drawing=true;cells=cells.map(()=>[0,0,0]);cells.forEach((c,i)=>paintCell(i));sent=cells.map(()=>BLACK);await send(P.den(),'DEN 00 (modalità disegno)',quietAcks);await sleep(60)}
-function queueLed(i){if(cells[i]===undefined)return;stopAnim();sent=[];const br=brush();cells[i]=br.c;paintCell(i);if(!power)setPower(true);preview('paint');pend.set(i,br);mode='paint';fxId=null;markFx();
+async function enterDraw(){if(drawing)return;drawing=true;cells=cells.map(()=>[0,0,0]);cells.forEach((c,i)=>paintCell(i));drawPaintMap();sent=cells.map(()=>BLACK);await send(P.den(),'DEN 00 (modalità disegno)',quietAcks);await sleep(60)}
+function queueLed(i){if(cells[i]===undefined)return;stopAnim();sent=[];const br=brush();cells[i]=br.c;paintCell(i);drawPaintMap();if(!power)setPower(true);pend.set(i,br);mode='paint';store.set('mode','paint');markFx();markDs();kickPrev();
   if(pumping)return;pumping=true;
-  q(async()=>{await enterDraw();while(pend.size){const [k,b]=pend.entries().next().value;pend.delete(k);cells[k]=b.c;paintCell(k);
+  q(async()=>{await enterDraw();while(pend.size){const [k,b]=pend.entries().next().value;pend.delete(k);cells[k]=b.c;paintCell(k);drawPaintMap();
     await send(P.dood(k,b.m,b.s,b.c,b.light),'DOOD LED '+k+' '+toHex(b.c)+' luce '+b.light+'%');await sleep(60)}pumping=false})}
 {let down=false,last=-1;
   const at=e=>{const el=document.elementFromPoint(e.clientX,e.clientY);return el&&el.dataset&&el.dataset.i!==undefined&&el.parentElement===ledsEl?+el.dataset.i:-1};
   ledsEl.addEventListener('pointerdown',e=>{down=true;last=-1;const i=at(e);if(i>=0){last=i;buzz(5);queueLed(i)}});
   ledsEl.addEventListener('pointermove',e=>{if(!down)return;const i=at(e);if(i>=0&&i!==last){last=i;queueLed(i)}});
   for(const ev of ['pointerup','pointercancel','pointerleave'])ledsEl.addEventListener(ev,()=>{down=false})}
-function fillAll(c){stopAnim();sent=[];const br=brush(),n=cells.length;cells=cells.map(()=>c);cells.forEach((_,i)=>paintCell(i));preview('paint');mode='paint';markFx();
-  q(async()=>{await enterDraw();cells=cells.map(()=>c);cells.forEach((_,i)=>paintCell(i));preview('paint');await send(P.fill(n,br.m,br.s,c,br.light),'DOOD riempi '+n+' LED '+css(c));sent=[]})}
+
+function projectPaintPts(W,H){
+  const g=geom(),yaw=paintAngle*Math.PI/180,cy=Math.cos(yaw),sy=Math.sin(yaw);
+  if(!g.ok){
+    const n=cells.length,cols=Math.min(20,Math.max(8,Math.ceil(Math.sqrt(n*1.8)))),rows=Math.ceil(n/cols);
+    const padX=22,padY=44,cw=(W-2*padX)/cols,ch=(H-2*padY)/Math.max(1,rows);
+    return cells.map((_,i)=>{const r=Math.floor(i/cols),c=r%2?cols-1-(i%cols):(i%cols);return{id:i,sx:padX+(c+.5)*cw,sy:padY+(r+.5)*ch,z:0}});
+  }
+  const raw=g.pts.map(p=>g.t3?{id:p.id,x:p.X*cy-p.Z*sy,y:p.h*2-1,z:p.X*sy+p.Z*cy}:{id:p.id,x:p.x,y:p.y,z:0});
+  const xs=raw.map(p=>p.x),ys=raw.map(p=>p.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  const pad=24,k=Math.min((W-2*pad)/((x1-x0)||1),(H-2*pad)/((y1-y0)||1)),ox=(W-(x1-x0)*k)/2,oy=(H-(y1-y0)*k)/2;
+  return raw.map(p=>({id:p.id,sx:ox+(p.x-x0)*k,sy:oy+(y1-p.y)*k,z:p.z})).sort((a,b)=>a.z-b.z);
+}
+function drawPaintMap(){
+  if(!paintCv||!paintCv.clientWidth||paintView!=='map')return;
+  const W=paintCv.clientWidth,H=paintCv.clientHeight||290,r=dpr();
+  if(paintCv.width!==Math.round(W*r)||paintCv.height!==Math.round(H*r)){paintCv.width=Math.round(W*r);paintCv.height=Math.round(H*r)}
+  const c=paintCv.getContext('2d');c.setTransform(r,0,0,r,0,0);
+  c.fillStyle='#06080d';c.fillRect(0,0,W,H);
+  const pts=projectPaintPts(W,H);
+  c.strokeStyle='rgba(255,255,255,.08)';c.lineWidth=1;c.beginPath();
+  const byId=[];pts.forEach(p=>byId[p.id]=p);
+  byId.forEach((p,i)=>{if(i===0)c.moveTo(p.sx,p.sy);else c.lineTo(p.sx,p.sy)});c.stroke();
+  pts.forEach(p=>{
+    const col=cells[p.id]||[0,0,0],lit=col[0]|col[1]|col[2],alpha=p.z<-0.05?.35:1;
+    if(lit){c.globalAlpha=.28*alpha;c.fillStyle=css(col);c.beginPath();c.arc(p.sx,p.sy,9,0,7);c.fill()}
+    c.globalAlpha=alpha;c.fillStyle=lit?css(col):'#252a34';c.beginPath();c.arc(p.sx,p.sy,4.2,0,7);c.fill();
+  });
+  c.globalAlpha=1;
+  $('paintNoMap').hidden=mapOk();
+}
+{let pDown=false,paintedSet=new Set();
+  const paintAt=e=>{
+    const rect=paintCv.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
+    const pts=projectPaintPts(rect.width,rect.height);
+    const hits=pts.filter(p=>p.z>=-0.25&&Math.hypot(p.sx-x,p.sy-y)<=brushRad);
+    if(!hits.length&&brushRad<=16){
+      let best=null,bd=32;pts.forEach(p=>{if(p.z<-0.25)return;const d=Math.hypot(p.sx-x,p.sy-y);if(d<bd){bd=d;best=p}});
+      if(best)hits.push(best);
+    }
+    hits.forEach(p=>{if(!paintedSet.has(p.id)){paintedSet.add(p.id);queueLed(p.id)}});
+  };
+  paintCv.addEventListener('pointerdown',e=>{pDown=true;paintedSet.clear();paintCv.setPointerCapture(e.pointerId);buzz(5);paintAt(e)});
+  paintCv.addEventListener('pointermove',e=>{if(pDown)paintAt(e)});
+  for(const ev of ['pointerup','pointercancel'])paintCv.addEventListener(ev,()=>{pDown=false;paintedSet.clear()});
+}
+seg($('paintViewSeg'),{get value(){return paintView},set value(v){paintView=v}},()=>{
+  $('paintMapWrap').hidden=paintView!=='map';$('paintGridWrap').hidden=paintView!=='grid';drawPaintMap();
+});
+seg($('paintAngleSeg'),{get value(){return String(paintAngle)},set value(v){paintAngle=+v}},drawPaintMap);
+seg($('brushRadSeg'),{get value(){return String(brushRad)},set value(v){brushRad=+v}},()=>{});
+$('bGoScanFromPaint').onclick=()=>{buzz();go('scan')};
+
+function fillAll(c){stopAnim();sent=[];const br=brush(),n=cells.length;cells=cells.map(()=>c);cells.forEach((_,i)=>paintCell(i));drawPaintMap();mode='paint';store.set('mode','paint');markFx();markDs();kickPrev();
+  q(async()=>{await enterDraw();cells=cells.map(()=>c);cells.forEach((_,i)=>paintCell(i));drawPaintMap();await send(P.fill(n,br.m,br.s,c,br.light),'DOOD riempi '+n+' LED '+css(c));sent=[]})}
 $('bFill').onclick=()=>{buzz();fillAll($('tool').value==='erase'?[0,0,0]:rgb($('pc').value))};
 $('bClear').onclick=()=>{buzz();fillAll([0,0,0])};
 $('bSave').onclick=()=>{buzz();q(async()=>{await send(P.dstop(1),'DSTOP 01 (salva disegno)');drawing=false;toast('Disegno salvato sulla striscia')})};
@@ -625,27 +947,74 @@ seg($('pmSeg'),$('pm'),remember);
 for(const id of ['pl','ps'])$(id).addEventListener('input',()=>{labels();remember()});
 const swAll=[sw1,sw2,sheetSw];
 
-/* ---------- Mappa con la fotocamera ---------- */
+/* ---------- Scan Studio 3D & Mappa ---------- */
 const BLACK='k',WHITE=[255,255,255],K=[0,0,0];
 const optsFor=d=>{const o=opts();if(d&&d.len)o.per=d.len(o)*o.step;return o};
 const cycN=o=>Math.max(2,Math.min(255,Math.round(o.per/(+$('step').value||1))));
 let cycT0=0,cycTimer=0,cycPending=false;
 const savedMode=()=>$('where').value==='ctl'&&cur&&cur.anim&&!anim;
 let sent=[],anim=null,looping=false,quietAcks=false,bulkState=0,bulkFail=0,bigBulk=true,cur=null,rr=0,stats={leds:0,t:0},raf=0;
-let map=null,mapImg=null,sel=-1,mapping=false,abortMap=false,stream=null,G=null,wl=null;
+let map=null,sideImgs={},sel=-1,mapping=false,abortMap=false,stream=null,G=null,wl=null;
+let activeSide='f',scanView='3d',ghostOn=true,scanPrevAnim=false,scanRaf=0;
 try{map=JSON.parse(localStorage.getItem('ledctl.map'))}catch{}
 const cam=$('cam'),mc=$('mapc'),pv=$('prev');
 const work=document.createElement('canvas'),wctx=work.getContext('2d',{willReadFrequently:true});
+const SIDES={f:'Davanti',r:'Destra',b:'Dietro',l:'Sinistra'};
+const SIDE_DESC={
+  f:'Vista principale (0°). Scansiona per primo questo lato.',
+  r:'Un quarto di giro verso destra (+90°), stessa distanza e altezza.',
+  b:'Lato opposto (180°), stessa distanza e altezza del lato Davanti.',
+  l:'Un quarto di giro verso sinistra (-90°), stessa distanza e altezza.'
+};
+
 async function keepAwake(on){try{if(on&&!wl&&navigator.wakeLock){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}else if(!on&&wl){await wl.release();wl=null}}catch{}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(anim||mapping))keepAwake(true)});
 function camMsg(t,err){const e=$('camMsg');e.textContent=t;e.style.color=err?'var(--err)':'';if(err)toast(t,1)}
 function prog(v){$('mapProg').value=v}
-function setImg(){mapImg=null;if(map&&map.img){const im=new Image();im.onload=()=>{mapImg=im;drawMap()};im.src=map.img}}
+function loadSideImages(){
+  sideImgs={};
+  if(map&&map.img){const im=new Image();im.onload=()=>{sideImgs.f=im;drawScanCanvas()};im.src=map.img}
+  if(map&&map.sides){for(const k of ['r','b','l']){const s=map.sides[k];if(s&&s.img){const im=new Image();im.onload=()=>{sideImgs[k]=im;drawScanCanvas()};im.src=s.img}}}
+}
 function mapOk(){return !!(map&&map.pts&&map.pts.length===cells.length)}
-function info(){info3d();const el=$('mapInfo');if(!map){el.textContent='Nessuna mappa: i disegni useranno l\'ordine dei LED lungo la striscia.';return}
-  const c=f=>map.pts.filter(p=>p[2]===f).length;
-  el.textContent=`Mappa di ${map.pts.length} LED: ${c('f')} trovati, ${c('i')} stimati, ${c('m')} corretti a mano.`+(mapOk()?(sel>=0?` Selezionato: LED ${sel}.`:''):' Il numero di LED impostato è diverso: la mappa non viene usata.')}
-function grab(src){const w=320,h=Math.max(1,Math.round(320*src.videoHeight/src.videoWidth));work.width=w;work.height=h;wctx.drawImage(src,0,0,w,h);
+function sideFoundCount(k){
+  if(!map)return 0;
+  if(k==='f')return map.pts?map.pts.filter(p=>p&&p[2]!=='i').length:0;
+  const s=map.sides&&map.sides[k];return s&&s.pts?s.pts.filter(Boolean).length:0;
+}
+function updateCompassUI(){
+  const n=cells.length;
+  for(const k of ['f','r','b','l']){
+    const btn=$('sideCompass').querySelector(`[data-side="${k}"]`);
+    const st=$('st-'+k),cnt=sideFoundCount(k);
+    btn.setAttribute('aria-pressed',String(activeSide===k));
+    if(!cnt){st.textContent='○ Vuoto';btn.dataset.q='empty'}
+    else{
+      const qk=cnt>=Math.max(8,n*0.25)?'ok':'warn';
+      btn.dataset.q=qk;
+      st.textContent=(qk==='ok'?'✓ ':'⚠ ')+cnt+' LED';
+    }
+  }
+  $('sideCardTitle').textContent=`Lato: ${SIDES[activeSide]} (${{f:'0°',r:'+90°',b:'180°',l:'-90°'}[activeSide]})`;
+  $('sideCardDesc').textContent=SIDE_DESC[activeSide];
+  const hasSide=activeSide==='f'?!!map:!!(map&&map.sides&&map.sides[activeSide]);
+  $('bDelSide').disabled=!hasSide;
+  $('bGhostToggle').hidden=!(scanView==='cam'&&activeSide!=='f'&&mapOk());
+  $('bGhostToggle').textContent='Sagoma: '+(ghostOn?'ON':'OFF');
+  const sidesCount=1+['r','b','l'].filter(k=>map&&map.sides&&map.sides[k]&&map.sides[k].pts.length===n).length;
+  const mp=$('mapPill'),sum=$('scan3dSummary');
+  if(!mapOk()){mp.textContent='Striscia';mp.classList.remove('ready');sum.textContent='Nessuna mappa';sum.className='badge'}
+  else{
+    const label=sidesCount>1?`3D · ${sidesCount} lati`:'2D · Fronte';
+    mp.textContent=label;mp.classList.add('ready');
+    sum.textContent=label+` (${n} LED)`;sum.className='badge ok';
+  }
+  const el=$('mapInfo');
+  if(!map){el.textContent='Nessuna mappa salvata: le coreografie seguono l\'ordine lineare lungo il filo.';return}
+  const c=f=>map.pts.filter(p=>p&&p[2]===f).length;
+  el.textContent=`Fronte: ${c('f')} trovati, ${c('i')} stimati, ${c('m')} a mano.`+(mapOk()?(sel>=0?` Selezionato: LED ${sel}.`:''):' Numero LED diverso da quello configurato.');
+}
+function grab(src){const w=320,h=Math.max(1,Math.round(320*(src.videoHeight||720)/(src.videoWidth||1280)));work.width=w;work.height=h;wctx.drawImage(src,0,0,w,h);
   const d=wctx.getImageData(0,0,w,h).data,L=new Float32Array(w*h);for(let i=0,j=0;i<L.length;i++,j+=4)L[i]=d[j]*.3+d[j+1]*.59+d[j+2]*.11;return{L,w,h}}
 function avg(fs){const L=new Float32Array(fs[0].L.length);for(const f of fs)for(let i=0;i<L.length;i++)L[i]+=f.L[i]/fs.length;return{L,w:fs[0].w,h:fs[0].h}}
 function detect(f,ref){const thr=+$('thr').value,{w,h}=f;let m=0,mi=-1;
@@ -653,50 +1022,80 @@ function detect(f,ref){const thr=+$('thr').value,{w,h}=f;let m=0,mi=-1;
   if(m<thr)return null;const mx=mi%w,my=(mi/w)|0;let sx=0,sy=0,sw=0;
   for(let y=Math.max(0,my-12);y<=Math.min(h-1,my+12);y++)for(let x=Math.max(0,mx-12);x<=Math.min(w-1,mx+12);x++){const v=f.L[y*w+x]-ref.L[y*w+x];if(v>m*.5){sx+=x*v;sy+=y*v;sw+=v}}
   return[(sx/sw+.5)/w,(sy/sw+.5)/h,'f']}
-function snap(src){const c=document.createElement('canvas');c.width=480;c.height=Math.round(480*src.videoHeight/src.videoWidth);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.7)}
-async function camOn(){if(stream)return true;
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){camMsg('Qui la fotocamera non si può usare: usa la mappa da un video, oppure apri l\'app installata.',1);return false}
-  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
-    cam.srcObject=stream;$('camBox').hidden=false;await cam.play();camMsg('Fotocamera attiva: inquadra tutti i LED e tieni il telefono fermo.');return true}
-  catch(e){camMsg('Fotocamera non disponibile ('+e.name+'). Usa la mappa da un video, oppure apri l\'app installata.',1);return false}}
+function snap(src){const c=document.createElement('canvas');c.width=380;c.height=Math.round(380*src.videoHeight/src.videoWidth);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.62)}
+
+async function camOn(){
+  if(stream){setScanView('cam');return true}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){camMsg('Fotocamera non disponibile qui: usa "Da un video" o apri l\'app installata.',1);return false}
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
+    cam.srcObject=stream;cam.hidden=false;await cam.play();
+    setScanView('cam');camMsg('Pre-check AR attivo: verifica la soglia al buio e avvia lo scan.');return true;
+  }catch(e){camMsg('Fotocamera bloccata ('+e.name+'). Usa "Da un video" oppure apri l\'app installata.',1);return false}
+}
+function camOff(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}cam.hidden=true;$('scanMedia').classList.remove('cam-active')}
 async function exposure(lock){try{const t=stream.getVideoTracks()[0],c=t.getCapabilities?t.getCapabilities():{},m=lock?'manual':'continuous';
   if(c.exposureMode&&c.exposureMode.includes(m))await t.applyConstraints({advanced:[{exposureMode:m}]});
   if(c.whiteBalanceMode&&c.whiteBalanceMode.includes(m))await t.applyConstraints({advanced:[{whiteBalanceMode:m}]})}catch{}}
 const ledOn=i=>send(P.dood(i,2,100,WHITE,100),'',true),ledOff=i=>send(P.dood(i,2,100,K,100),'',true);
-async function prepare(){stopAnim();mapping=true;quietAcks=true;abortMap=false;drawing=false;keepAwake(true);await enterDraw();await send(P.fill(cells.length,2,100,K,100),'',true);await sleep(500)}
-function done(){mapping=false;quietAcks=false;prog(0);if(!anim)keepAwake(false)}
-async function liveMap(side){if(!cCmd){camMsg('Prima connetti la striscia.',1);return}if(!await camOn())return;
-  q(async()=>{const n=cells.length,slot=+$('slot').value;try{await prepare();camMsg('Misuro la stanza al buio…');await sleep(300);await exposure(true);
-    const fr=[];for(let k=0;k<3;k++){fr.push(grab(cam));await sleep(80)}
-    const ref=avg(fr),img=snap(cam),aspect=cam.videoWidth/cam.videoHeight,tmp={pts:[],aspect};
-    {const im=new Image();im.onload=()=>{mapImg=im};im.src=img}
-    for(let i=0;i<n&&!abortMap;i++){if(i)await ledOff(i-1);await ledOn(i);await sleep(slot*.7);tmp.pts[i]=detect(grab(cam),ref);await sleep(slot*.3);
-      prog((i+1)/n);camMsg(`LED ${i+1} di ${n}…`);if(i%3===0)drawMap(tmp)}
-    await ledOff(n-1);await exposure(false);
-    if(abortMap){camMsg('Mappatura interrotta.');setImg();drawMap();return}
-    if(side)saveSide(side,tmp.pts,aspect);else finish(tmp.pts,aspect,img)}finally{done()}})}
-async function videoSeq(){if(!cCmd){camMsg('Prima connetti la striscia.',1);return}
-  for(let k=3;k>0;k--){camMsg(`Avvia la registrazione ora… parto tra ${k}`);buzz(30);await sleep(1000)}
+async function prepare(){stopAnim();mapping=true;$('bStopMap').hidden=false;quietAcks=true;abortMap=false;drawing=false;keepAwake(true);await enterDraw();await send(P.fill(cells.length,2,100,K,100),'',true);await sleep(500)}
+function done(){mapping=false;$('bStopMap').hidden=true;quietAcks=false;prog(0);if(!anim)keepAwake(false)}
+
+let liveTmp=null;
+async function liveMap(side){
+  if(!cCmd){camMsg('Prima connetti la striscia.',1);return}
+  if(side!=='f'&&!mapOk()){camMsg('Scansiona prima il lato Davanti con lo stesso numero di LED.',1);return}
+  if(!await camOn())return;
+  q(async()=>{const n=cells.length,slot=+$('slot').value;
+    try{await prepare();camMsg('Misuro la stanza al buio…');await sleep(300);await exposure(true);
+      const fr=[];for(let k=0;k<3;k++){fr.push(grab(cam));await sleep(80)}
+      const ref=avg(fr),img=snap(cam),aspect=cam.videoWidth/cam.videoHeight;
+      liveTmp={pts:[],aspect,side,curIdx:-1};
+      for(let i=0;i<n&&!abortMap;i++){
+        if(i)await ledOff(i-1);
+        await ledOn(i);await sleep(slot*.7);
+        liveTmp.pts[i]=detect(grab(cam),ref);liveTmp.curIdx=i;
+        await sleep(slot*.3);prog((i+1)/n);camMsg(`Lato ${SIDES[side]}: LED ${i+1} di ${n}…`);
+        if(i%2===0)drawScanCanvas();
+      }
+      await ledOff(n-1);await exposure(false);
+      if(abortMap){liveTmp=null;camMsg('Scansione interrotta.');drawScanCanvas();return}
+      const pts=liveTmp.pts;liveTmp=null;
+      if(side!=='f')saveSide(side,pts,aspect,img);else finish(pts,aspect,img);
+      setScanView('3d');
+    }finally{liveTmp=null;done()}});
+}
+async function videoSeq(){
+  if(!cCmd){camMsg('Prima connetti la striscia.',1);return}
+  if(activeSide!=='f'&&!mapOk()){camMsg('Scansiona prima il lato Davanti.',1);return}
+  for(let k=3;k>0;k--){camMsg(`Avvia registrazione per ${SIDES[activeSide]}… parto tra ${k}`);buzz(30);await sleep(1000)}
   q(async()=>{const n=cells.length,slot=+$('slot').value;try{await prepare();camMsg('Lampo di sincronizzazione…');
     await send(P.fill(n,2,100,WHITE,60),'',true);const t0=performance.now();await sleep(800);
     await send(P.fill(n,2,100,K,100),'',true);const dark=performance.now()-t0;await sleep(900);
-    const ons=[];for(let i=0;i<n&&!abortMap;i++){if(i)await ledOff(i-1);await ledOn(i);ons[i]=performance.now()-t0;await sleep(slot);prog((i+1)/n);camMsg(`LED ${i+1} di ${n}…`)}
+    const ons=[];for(let i=0;i<n&&!abortMap;i++){if(i)await ledOff(i-1);await ledOn(i);ons[i]=performance.now()-t0;await sleep(slot);prog((i+1)/n);camMsg(`Sequenza ${SIDES[activeSide]}: LED ${i+1}/${n}…`)}
     await ledOff(n-1);if(abortMap){camMsg('Sequenza interrotta.');return}
-    store.set('seq',{n,slot,dark,ons});camMsg('Sequenza finita: ferma la registrazione e carica il video.');buzz(60)}finally{done()}})}
-async function analyzeVideo(file){const s=store.get('seq',null);
-  if(!s||s.n!==cells.length){camMsg('Prima tocca Avvia sequenza (con lo stesso numero di LED) mentre registri, poi carica quel video.',1);return}
+    store.set('seq',{n,slot,dark,ons,side:activeSide});camMsg(`Sequenza finita: ferma il video e caricalo per "${SIDES[activeSide]}".`);buzz(60)}finally{done()}});
+}
+async function analyzeVideo(file){
+  const s=store.get('seq',null);
+  if(!s||s.n!==cells.length){camMsg('Prima esegui "Avvia sequenza" con lo stesso numero di LED, poi carica il video.',1);return}
+  const targetSide=activeSide||s.side||'f';
+  if(targetSide!=='f'&&!mapOk()){camMsg('Serve prima la mappa Davanti prima di importare un lato dal video.',1);return}
   const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.src=URL.createObjectURL(file);
-  try{await new Promise((res,rej)=>{v.onloadeddata=res;v.onerror=()=>rej(new Error('formato non leggibile da questo browser'))})}
-  catch(e){camMsg('Non riesco ad aprire il video: '+e.message+'. Prova a registrare in formato più compatibile (H.264).',1);return}
+  try{await new Promise((res,rej)=>{v.onloadeddata=res;v.onerror=()=>rej(new Error('formato non leggibile'))})}
+  catch(e){camMsg('Video non apribile ('+e.message+'). Usa H.264/MP4.',1);return}
   const seek=t=>new Promise(r=>{v.onseeked=()=>r();v.currentTime=Math.max(0,Math.min(t,v.duration-.05))});
   let b0=null;const lit=async t=>{await seek(t);const f=grab(v);let c=0;for(let i=0;i<f.L.length;i++)if(f.L[i]-b0.L[i]>35)c++;return c};
   mapping=true;try{camMsg('Cerco il lampo iniziale nel video…');await seek(.05);b0=grab(v);const end=Math.min(v.duration,120),need=Math.max(40,b0.L.length*.002);let lo=.05,hi=-1,mh=0;
     for(let t=.25;t<end;t+=.25){const m=await lit(t);prog(t/end*.3);if(m>need){hi=t;mh=m;break}lo=t}
-    if(hi<0){camMsg('Non trovo il lampo iniziale: la registrazione deve partire prima di Avvia sequenza, con la striscia inquadrata.',1);return}
+    if(hi<0){camMsg('Lampo iniziale non trovato nel video.',1);return}
     for(let k=0;k<6;k++){const t=(lo+hi)/2;if(await lit(t)>mh/2)hi=t;else lo=t}
     await seek(hi+s.dark/1000+.45);const ref=grab(v),img=snap(v),aspect=v.videoWidth/v.videoHeight,pts=[];
-    for(let i=0;i<s.n;i++){await seek(hi+(s.ons[i]+s.slot*.6)/1000);pts[i]=detect(grab(v),ref);prog(.3+.7*(i+1)/s.n);camMsg(`Analizzo il LED ${i+1} di ${s.n}…`)}
-    finish(pts,aspect,img)}finally{mapping=false;prog(0);URL.revokeObjectURL(v.src)}}
+    for(let i=0;i<s.n;i++){await seek(hi+(s.ons[i]+s.slot*.6)/1000);pts[i]=detect(grab(v),ref);prog(.3+.7*(i+1)/s.n);camMsg(`Analizzo ${SIDES[targetSide]}: LED ${i+1}/${s.n}…`)}
+    if(targetSide!=='f')saveSide(targetSide,pts,aspect,img);else finish(pts,aspect,img);
+    setScanView('3d');
+  }finally{mapping=false;prog(0);URL.revokeObjectURL(v.src)}
+}
 function interp(pts){const n=pts.length,out=pts.slice(),known=[];out.forEach((p,i)=>{if(p&&p[2]!=='i')known.push(i)});if(!known.length)return out;
   for(let i=0;i<n;i++){if(out[i]&&out[i][2]!=='i')continue;let a=-1,b=-1;for(const k of known){if(k<i)a=k;else{b=k;break}}
     if(a>=0&&b>=0){const f=(i-a)/(b-a);out[i]=[out[a][0]+(out[b][0]-out[a][0])*f,out[a][1]+(out[b][1]-out[a][1])*f,'i']}
@@ -705,63 +1104,26 @@ function finish(pts,aspect,img){const n=pts.length,dist=(a,b)=>Math.hypot((a[0]-
   for(let i=1;i<n;i++)if(pts[i]&&pts[i-1])ds.push(dist(pts[i],pts[i-1]));ds.sort((a,b)=>a-b);const med=ds.length?ds[ds.length>>1]:0;
   if(med>0)for(let i=1;i<n-1;i++){const a=pts[i-1],p=pts[i],b=pts[i+1];if(a&&p&&b&&dist(a,p)>5*med&&dist(p,b)>5*med&&dist(a,b)<3*med)pts[i]=null}
   const found=pts.filter(Boolean).length;
-  if(found<2){camMsg('Ho trovato meno di 2 LED: abbassa le luci, inquadra meglio o riduci la soglia e riprova.',1);setImg();drawMap();return}
-  map={pts:interp(pts),aspect,img,sides:map&&map.sides};sel=-1;saveMap();setImg();buzz(60);
-  camMsg(`Mappa pronta: ${found} LED trovati su ${n}.`+(found<n?' Gli altri sono stimati dai vicini: trascinali se serve.':''));toast('Mappa pronta')}
-function saveMap(){try{localStorage.setItem('ledctl.map',JSON.stringify(map))}catch{try{localStorage.setItem('ledctl.map',JSON.stringify({...map,img:null}))}catch{}}G=null;info();drawMap();kickPrev()}
-function fit(cv,aspect){const W3=cv.clientWidth||320,H=Math.round(Math.min(W3/aspect,window.innerHeight*.55)),r=dpr();cv.width=W3*r;cv.height=H*r;cv.style.height=H+'px';const c=cv.getContext('2d');c.setTransform(r,0,0,r,0,0);return{c,W:W3,H}}
-function drawMap(tmp){if(!mc.clientWidth)return;const m=tmp||map,asp=m?m.aspect:16/9,{c,W:Wd,H}=fit(mc,asp),rw=Math.min(Wd,H*asp),rh=rw/asp,ox=(Wd-rw)/2,oy=(H-rh)/2;mc._r={ox,oy,rw,rh};
-  c.fillStyle='#07080a';c.fillRect(0,0,Wd,H);
-  if(mapImg){c.globalAlpha=.55;c.drawImage(mapImg,ox,oy,rw,rh);c.globalAlpha=1}
-  if(!m){c.fillStyle='#8a909a';c.font='15px system-ui,sans-serif';c.textAlign='center';c.fillText('Ancora nessuna mappa',Wd/2,H/2);return}
-  const P2=m.pts,n=P2.length,xy=p=>[ox+p[0]*rw,oy+p[1]*rh];
-  c.strokeStyle='rgba(255,255,255,.22)';c.lineWidth=1;c.beginPath();let st=false;for(const p of P2){if(!p){st=false;continue}const [x,y]=xy(p);st?c.lineTo(x,y):c.moveTo(x,y);st=true}c.stroke();
-  P2.forEach((p,i)=>{if(!p)return;const [x,y]=xy(p),col=`hsl(${i/n*300},95%,60%)`;c.beginPath();c.arc(x,y,i===sel?7:4.5,0,7);
-    if(p[2]==='i'){c.strokeStyle=col;c.lineWidth=2;c.stroke()}else{c.fillStyle=col;c.fill()}});
-  if(sel>=0&&P2[sel]){const [x,y]=xy(P2[sel]);c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.arc(x,y,11,0,7);c.stroke();c.fillStyle='#fff';c.font='600 14px system-ui,sans-serif';c.textAlign='left';c.fillText('LED '+sel,Math.min(x+14,Wd-60),Math.max(16,y-10))}}
-{let drag=false,sx=0,sy=0,moved=false;
-  const loc=e=>{const r=mc.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
-  mc.addEventListener('pointerdown',e=>{if(!map||mapping)return;const [x,y]=loc(e),R=mc._r;let best=-1,bd=24;
-    map.pts.forEach((p,i)=>{const d=Math.hypot(R.ox+p[0]*R.rw-x,R.oy+p[1]*R.rh-y);if(d<bd){bd=d;best=i}});
-    sel=best;drag=best>=0;moved=false;sx=x;sy=y;if(drag){mc.setPointerCapture(e.pointerId);buzz(5)}info();drawMap()});
-  mc.addEventListener('pointermove',e=>{if(!drag)return;const [x,y]=loc(e),R=mc._r;if(!moved&&Math.hypot(x-sx,y-sy)<4)return;moved=true;
-    map.pts[sel]=[Math.min(1,Math.max(0,(x-R.ox)/R.rw)),Math.min(1,Math.max(0,(y-R.oy)/R.rh)),'m'];drawMap()});
-  for(const ev of ['pointerup','pointercancel'])mc.addEventListener(ev,()=>{if(drag&&moved)saveMap();drag=false})}
-$('bCam').onclick=camOn;
-$('bLive').onclick=()=>{buzz();liveMap()};
-$('bSideR').onclick=()=>{buzz();liveMap('r')};$('bSideB').onclick=()=>{buzz();liveMap('b')};$('bSideL').onclick=()=>{buzz();liveMap('l')};
-$('bSideClear').onclick=()=>{if(!map||!map.sides){toast('Non ci sono lati da cancellare');return}buzz();delete map.sides;saveMap();toast('Lati cancellati: torno alla stima da davanti')};
-$('bStopMap').onclick=()=>{abortMap=true};
-$('bSeq').onclick=videoSeq;
-$('vid').onchange=e=>{const f=e.target.files[0];if(f)analyzeVideo(f);e.target.value=''};
-$('bIdent').onclick=()=>{if(sel<0||!map){camMsg('Tocca prima un punto sulla mappa.',1);return}const i=sel;
-  stopAnim();q(async()=>{await enterDraw();await send(P.dood(i,2,100,WHITE,100),'DOOD LED '+i+' (identifica)');cells[i]=WHITE;paintCell(i);sent[i]=null})};
-$('bInterp').onclick=()=>{if(!map)return;map.pts=interp(map.pts);saveMap();toast('Punti stimati ricalcolati')};
-$('bCopyMap').onclick=async()=>{if(!map){toast('Non c\'è ancora una mappa da copiare',1);return}
-  const t=JSON.stringify({n:map.pts.length,aspect:+map.aspect.toFixed(4),pts:map.pts.map(p=>[+p[0].toFixed(4),+p[1].toFixed(4),p[2]])});
-  const ta=$('mapTxt');ta.value=t;ta.hidden=false;try{await navigator.clipboard.writeText(t);toast('Mappa copiata negli appunti')}catch{toast('Copia la mappa dal riquadro')}};
-$('bImport').onclick=()=>{const ta=$('mapTxt');if(ta.hidden||!ta.value.trim()){ta.hidden=false;ta.value='';ta.focus();toast('Incolla la mappa e tocca di nuovo Importa');return}
-  try{const o=JSON.parse(ta.value);if(!Array.isArray(o.pts)||o.pts.length<2||!o.pts.every(p=>Array.isArray(p)&&isFinite(p[0])&&isFinite(p[1])))throw 0;
-    map={pts:o.pts.map(p=>[+p[0],+p[1],['f','i','m'].includes(p[2])?p[2]:'m']),aspect:+o.aspect||1,img:null};
-    if(map.pts.length!==cells.length){$('cnt').value=map.pts.length;remember();build()}sel=-1;saveMap();setImg();toast('Mappa importata')}
-  catch{toast('Il testo incollato non è una mappa valida',1)}};
+  if(found<2){camMsg('Meno di 2 LED trovati: abbassa le luci o riduci la soglia.',1);drawScanCanvas();return}
+  map={pts:interp(pts),aspect,img,sides:map&&map.sides};sel=-1;saveMap();loadSideImages();buzz(60);
+  camMsg(`Davanti pronto: ${found}/${n} LED trovati.`);toast('Mappa Davanti salvata')}
+function saveSide(k,pts,aspect,img){const n=pts.length,found=pts.filter(Boolean).length;
+  if(!map||!map.pts||map.pts.length!==n){camMsg('Prima serve la mappa Davanti con lo stesso numero di LED.',1);return}
+  if(found<2){camMsg(`Da ${SIDES[k]} trovati meno di 2 LED: riduci la soglia o abbassa le luci.`,1);return}
+  map.sides=map.sides||{};map.sides[k]={pts:pts.map(p=>p?[+p[0].toFixed(4),+p[1].toFixed(4)]:null),aspect,img:img||null};
+  saveMap();loadSideImages();buzz(60);camMsg(`Lato ${SIDES[k]} salvato: ${found}/${n} LED.`);toast(`Lato ${SIDES[k]} salvato`)}
+function saveMap(){
+  try{localStorage.setItem('ledctl.map',JSON.stringify(map))}
+  catch{
+    try{
+      const lite={...map,sides:map&&map.sides?Object.fromEntries(Object.entries(map.sides).map(([k,v])=>[k,{...v,img:null}])):undefined};
+      localStorage.setItem('ledctl.map',JSON.stringify(lite));
+    }catch{try{localStorage.setItem('ledctl.map',JSON.stringify({...map,img:null,sides:undefined}))}catch{}}
+  }
+  G=null;updateCompassUI();drawScanCanvas();drawPaintMap();kickPrev();
+}
 
-/* ---------- Disegni e coreografie ---------- */
-const hsv=h=>hsv2(((h%1)+1)%1,1);
-const mixc=(a,b,f)=>a.map((v,k)=>Math.round(v+(b[k]-v)*f));
-const fr=x=>x-Math.floor(x);
-const qz=(x,n)=>Math.min(n-1,Math.floor(x*n))/(n-1);
-const hash=i=>fr(Math.sin(i*127.1+311.7)*43758.5453);
-/* ---------- Posizione 3D attorno al tronco ----------
-   Vista da davanti (map.pts) e, se ci sono, viste da destra, dietro e sinistra (map.sides). Coordinate: X verso destra,
-   Z verso chi guarda da davanti, h altezza 0..1. Proiezione ortogonale: davanti x=X, destra x=-Z, dietro x=-X, sinistra x=Z.
-   I LED mai visti seguono il filo: angolo interpolato tra i vicini, passando da dietro se la mappa è solo da davanti. */
-const SIDES={r:'destra',b:'dietro',l:'sinistra'};
-function saveSide(k,pts,aspect){const n=pts.length,found=pts.filter(Boolean).length;
-  if(!map||!map.pts||map.pts.length!==n){camMsg('Prima fai la mappa da davanti, con lo stesso numero di LED.',1);return}
-  if(found<2){camMsg('Da '+SIDES[k]+' ho trovato meno di 2 LED: abbassa le luci, inquadra meglio o riduci la soglia e riprova.',1);return}
-  map.sides=map.sides||{};map.sides[k]={pts:pts.map(p=>p?[+p[0].toFixed(4),+p[1].toFixed(4)]:null),aspect};saveMap();setImg();
-  camMsg(`Lato ${SIDES[k]}: ${found} LED trovati su ${n}.`);toast('Lato '+SIDES[k]+' salvato');buzz(60)}
+/* ---------- Posizione 3D attorno al tronco ---------- */
 function tree3d(){if(!mapOk())return null;const n=map.pts.length,views=[{k:'f',pts:map.pts.map(p=>p[2]==='i'?null:p),aspect:map.aspect}];
   for(const k of ['r','b','l']){const v=map.sides&&map.sides[k];if(v&&v.pts&&v.pts.length===n)views.push({k,pts:v.pts,aspect:v.aspect||1})}
   const obs=[...Array(n)].map(()=>({X:[],Z:[],h:[],seen:{}}));
@@ -786,24 +1148,212 @@ function tree3d(){if(!mapOk())return null;const n=map.pts.length,views=[{k:'f',p
     for(let i=lo;i<=hi;i++){const f=(i-a)/(b-a),h=A.h+(Bp.h-A.h)*f;out[i]={h,a:A.a+d*f,r:R(h)}}}
   const rm=Math.max(...out.map(p=>p.r))||1;
   return{mode:only?'stima':views.length+' lati',pts:out.map(p=>({th:((p.a/TAU)%1+1)%1,h:Math.max(0,Math.min(1,p.h)),rad:p.r/rm,X:Math.sin(p.a)*p.r/rm,Z:Math.cos(p.a)*p.r/rm}))}}
-function info3d(){const el=$('info3d');if(!el)return;if(!mapOk()){el.textContent='Serve prima la mappa da davanti.';return}
-  const sd=Object.keys(SIDES).filter(k=>map.sides&&map.sides[k]&&map.sides[k].pts.length===map.pts.length);
-  el.textContent=sd.length?`Posizione 3D calcolata da davanti + ${sd.map(k=>SIDES[k]).join(', ')}.`:'Posizione 3D stimata dalla sola vista da davanti. Aggiungi i lati per renderla più precisa.'}
+
 function geom(){if(G)return G;const n=cells.length,ok=mapOk(),raw=ok?map.pts.map(p=>[p[0]*map.aspect,-p[1]]):cells.map((_,i)=>[i,0]);
   const xs=raw.map(p=>p[0]),ys=raw.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),sp=Math.max(x1-x0,y1-y0)||1,cx=(x0+x1)/2,cy=(y0+y1)/2;
   const pts=raw.map(([x,y],i)=>{x=(x-cx)/sp*2;y=(y-cy)/sp*2;return{x,y,i:n>1?i/(n-1):0,id:i,a:fr(Math.atan2(y,x)/(2*Math.PI))}});
   const rm=Math.max(...pts.map(p=>Math.hypot(p.x,p.y)))||1;pts.forEach(p=>p.r=Math.hypot(p.x,p.y)/rm);
   const X=pts.map(p=>p.x),Y=pts.map(p=>p.y),bb={x0:Math.min(...X),x1:Math.max(...X),y0:Math.min(...Y),y1:Math.max(...Y)};
-  /* u da sinistra a destra, v dal basso verso l'alto (0..1); senza mappa v segue la striscia */
   pts.forEach(p=>{p.u=ok&&bb.x1>bb.x0?(p.x-bb.x0)/(bb.x1-bb.x0):.5;p.v=ok&&bb.y1>bb.y0?(p.y-bb.y0)/(bb.y1-bb.y0):p.i});
-  const t3=ok?tree3d():null;pts.forEach((p,i)=>{const q=t3&&t3.pts[i];if(q){p.th=q.th;p.h=q.h;p.rad=q.rad;p.X=q.X;p.Z=q.Z}else{p.th=fr(p.i*3);p.h=p.i;p.rad=1;p.X=Math.sin(p.th*2*Math.PI);p.Z=Math.cos(p.th*2*Math.PI)}});
+  const t3=ok?tree3d():null;
+  pts.forEach((p,i)=>{const q=t3&&t3.pts[i];if(q){p.th=q.th;p.h=q.h;p.rad=q.rad;p.X=q.X;p.Z=q.Z}else{const h=p.i,rad=(1-h*.82)*.85,ang=h*Math.PI*10;p.th=fr(ang/(2*Math.PI));p.h=h;p.rad=rad;p.X=Math.cos(ang)*rad;p.Z=Math.sin(ang)*rad}});
   G={pts,ok,key:'',bb,t3};return G}
+
+/* ---------- Scan Viewport Rendering (AR Camera / Side 2D / 3D Orbit Inspector) ---------- */
+function fitBox(cv,W3,H3){const r=dpr();cv.width=Math.round(W3*r);cv.height=Math.round(H3*r);cv.style.height=H3+'px';const c=cv.getContext('2d');c.setTransform(r,0,0,r,0,0);return c}
+function drawScanCanvas(){
+  if(!mc.clientWidth||view!=='scan')return;
+  const Wd=mc.clientWidth;
+  if(scanView==='cam'){
+    const hasVid=stream&&cam.videoWidth;
+    const asp=hasVid?(cam.videoWidth/cam.videoHeight):16/9;
+    const H=hasVid?(cam.clientHeight||Math.round(Wd/asp)):280;
+    const c=fitBox(mc,Wd,H);
+    c.clearRect(0,0,Wd,H);
+    if(!hasVid){
+      c.fillStyle='#05060a';c.fillRect(0,0,Wd,H);
+      c.fillStyle='#949eb0';c.font='14px system-ui,sans-serif';c.textAlign='center';
+      c.fillText('Tocca "Attiva Camera" per il Pre-Check AR',Wd/2,H/2);
+      return;
+    }
+    const rw=Math.min(Wd,H*asp),rh=rw/asp,ox=(Wd-rw)/2,oy=(H-rh)/2;
+    // Ghost Silhouette for Right / Back / Left
+    if(ghostOn&&activeSide!=='f'&&mapOk()){
+      c.save();c.strokeStyle='rgba(52,211,153,.45)';c.fillStyle='rgba(52,211,153,.14)';c.lineWidth=1.5;c.setLineDash([4,4]);
+      const P2=map.pts;c.beginPath();let st=false;
+      P2.forEach(p=>{if(!p){st=false;return}const x=ox+p[0]*rw,y=oy+p[1]*rh;st?c.lineTo(x,y):c.moveTo(x,y);st=true});c.stroke();
+      const xs=P2.map(p=>ox+p[0]*rw),ys=P2.map(p=>oy+p[1]*rh);
+      c.strokeRect(Math.min(...xs),Math.min(...ys),Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys));
+      c.restore();
+    }
+    if(liveTmp){
+      // Live scan overlay
+      const P2=liveTmp.pts;
+      c.strokeStyle='rgba(52,211,153,.65)';c.lineWidth=1.5;c.beginPath();let st=false;
+      P2.forEach(p=>{if(!p){st=false;return}const x=ox+p[0]*rw,y=oy+p[1]*rh;st?c.lineTo(x,y):c.moveTo(x,y);st=true});c.stroke();
+      P2.forEach((p,i)=>{if(!p)return;const x=ox+p[0]*rw,y=oy+p[1]*rh;c.fillStyle=i===liveTmp.curIdx?'#34d399':'#fff';c.beginPath();c.arc(x,y,i===liveTmp.curIdx?6:3,0,7);c.fill()});
+      if(liveTmp.curIdx>=0&&P2[liveTmp.curIdx]){const p=P2[liveTmp.curIdx];c.strokeStyle='#34d399';c.lineWidth=2;c.beginPath();c.arc(ox+p[0]*rw,oy+p[1]*rh,12,0,7);c.stroke()}
+    } else if(!mapping&&cam.readyState>=2){
+      // Pre-Check Live Hotspot Overlay
+      const f=grab(cam),thr=+$('thr').value;
+      let sum=0;for(let i=0;i<f.L.length;i++)sum+=f.L[i];const mean=sum/f.L.length;
+      let maxV=0,maxI=-1,hot=0;
+      for(let i=0;i<f.L.length;i++){const d=f.L[i]-mean;if(d>thr){hot++;if(d>maxV){maxV=d;maxI=i}}}
+      if(maxI>=0){
+        const mx=(maxI%f.w)/f.w,my=((maxI/f.w)|0)/f.h;
+        c.strokeStyle=hot>120?'#fbbf24':'#34d399';c.lineWidth=2;
+        c.beginPath();c.arc(ox+mx*rw,oy+my*rh,14,0,7);c.stroke();
+      }
+      $('scanHudLeft').textContent=hot>120?`⚠ Luce ambiente alta (${hot} px > soglia)`:`✓ Sfondo OK · soglia ${thr}`;
+    }
+    return;
+  }
+
+  if(scanView==='side'){
+    const sideObj=activeSide==='f'?map:(map&&map.sides&&map.sides[activeSide]);
+    const asp=(sideObj&&sideObj.aspect)||16/9,H=Math.round(Math.min(Wd/asp,320));
+    const c=fitBox(mc,Wd,H),rw=Math.min(Wd,H*asp),rh=rw/asp,ox=(Wd-rw)/2,oy=(H-rh)/2;
+    mc._r={ox,oy,rw,rh};
+    c.fillStyle='#05060a';c.fillRect(0,0,Wd,H);
+    const im=sideImgs[activeSide];
+    if(im){c.globalAlpha=.55;c.drawImage(im,ox,oy,rw,rh);c.globalAlpha=1}
+    if(!sideObj||!sideObj.pts||!sideObj.pts.length){
+      c.fillStyle='#949eb0';c.font='14px system-ui,sans-serif';c.textAlign='center';
+      c.fillText(`Lato "${SIDES[activeSide]}" non ancora scansionato`,Wd/2,H/2);return;
+    }
+    const P2=sideObj.pts,n=P2.length,xy=p=>[ox+p[0]*rw,oy+p[1]*rh];
+    c.strokeStyle='rgba(255,255,255,.22)';c.lineWidth=1;c.beginPath();let st=false;
+    for(const p of P2){if(!p){st=false;continue}const [x,y]=xy(p);st?c.lineTo(x,y):c.moveTo(x,y);st=true}c.stroke();
+    P2.forEach((p,i)=>{if(!p)return;const [x,y]=xy(p),col=`hsl(${i/n*300},95%,60%)`;c.beginPath();c.arc(x,y,i===sel?7:4.2,0,7);
+      if(p[2]==='i'){c.strokeStyle=col;c.lineWidth=2;c.stroke()}else{c.fillStyle=col;c.fill()}});
+    if(sel>=0&&P2[sel]){const [x,y]=xy(P2[sel]);c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.arc(x,y,11,0,7);c.stroke();c.fillStyle='#fff';c.font='600 13px system-ui,sans-serif';c.textAlign='left';c.fillText('LED '+sel,Math.min(x+14,Wd-60),Math.max(16,y-10))}
+    return;
+  }
+
+  // 3D Orbit Inspector
+  const H=300,c=fitBox(mc,Wd,H);
+  c.fillStyle='#05060a';c.fillRect(0,0,Wd,H);
+  if(!mapOk()){
+    c.fillStyle='#949eb0';c.font='14px system-ui,sans-serif';c.textAlign='center';
+    c.fillText('Scansiona il lato Davanti per vedere l\'ispettore 3D',Wd/2,H/2);return;
+  }
+  const g=geom(),cy=Math.cos(orbitYaw),sy=Math.sin(orbitYaw),cp=Math.cos(orbitPitch),sp=Math.sin(orbitPitch);
+  const scale=Math.min(Wd,H)*0.39,cx=Wd/2,cy0=H*0.52;
+  const proj=g.pts.map(p=>{
+    const y0=p.h*2-1,rx=p.X*cy-p.Z*sy,rz0=p.X*sy+p.Z*cy,ry=y0*cp-rz0*sp,rz=y0*sp+rz0*cp;
+    return{p,sx:cx+rx*scale,sy:cy0-ry*scale,rz};
+  });
+  mc._p3=proj;
+  // Connect wire
+  c.strokeStyle='rgba(255,255,255,.15)';c.lineWidth=1;c.beginPath();
+  proj.forEach((q,i)=>{if(i===0)c.moveTo(q.sx,q.sy);else c.lineTo(q.sx,q.sy)});c.stroke();
+  const sorted=proj.slice().sort((a,b)=>a.rz-b.rz);
+  const tNow=performance.now()/1000,dDemo=cur||DS[19],oDemo=optsFor(dDemo),tgDemo=scanPrevAnim?frame(dDemo,tNow,oDemo):null;
+  sorted.forEach(({p,sx,sy,rz})=>{
+    const depthA=rz<0?0.35:1,i=p.id,n=g.pts.length;
+    if(tgDemo){
+      const v=tgDemo[i],lit=v.c[0]|v.c[1]|v.c[2],col=lit?css(v.c):'#252a34';
+      if(lit){c.globalAlpha=.28*depthA;c.fillStyle=col;c.beginPath();c.arc(sx,sy,8,0,7);c.fill()}
+      c.globalAlpha=depthA;c.fillStyle=col;c.beginPath();c.arc(sx,sy,3.6,0,7);c.fill();
+    } else {
+      const col=`hsl(${i/n*300},95%,60%)`,isEst=map.pts[i]&&map.pts[i][2]==='i';
+      c.globalAlpha=depthA;c.beginPath();c.arc(sx,sy,i===sel?7:4,0,7);
+      if(isEst){c.strokeStyle=col;c.lineWidth=1.8;c.stroke()}else{c.fillStyle=col;c.fill()}
+    }
+  });
+  c.globalAlpha=1;
+  if(sel>=0&&proj[sel]){const q=proj[sel];c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.arc(q.sx,q.sy,11,0,7);c.stroke();c.fillStyle='#fff';c.font='700 13px system-ui,sans-serif';c.textAlign='left';c.fillText('LED '+sel,Math.min(q.sx+14,Wd-60),Math.max(16,q.sy-8))}
+}
+
+function scanTick(){
+  scanRaf=0;
+  if(view!=='scan')return;
+  if(scanView==='cam'&&stream&&!mapping)drawScanCanvas();
+  else if(scanView==='3d'&&scanPrevAnim)drawScanCanvas();
+  if((scanView==='cam'&&stream&&!mapping)||(scanView==='3d'&&scanPrevAnim))scanRaf=requestAnimationFrame(scanTick);
+}
+function kickScanLoop(){if(scanRaf)cancelAnimationFrame(scanRaf);scanRaf=0;drawScanCanvas();if((scanView==='cam'&&stream&&!mapping)||(scanView==='3d'&&scanPrevAnim))scanRaf=requestAnimationFrame(scanTick)}
+
+function setScanView(v){
+  scanView=v;
+  $('scanViewSeg').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v)));
+  $('scanMedia').classList.toggle('cam-active',v==='cam'&&!!stream);
+  cam.hidden=!(v==='cam'&&!!stream);
+  $('bScanPrevFx').hidden=v!=='3d';
+  $('scanHudLeft').textContent=v==='3d'?'Vista 3D · trascina per ruotare':v==='side'?`Vista 2D · ${SIDES[activeSide]}`:'Camera AR';
+  updateCompassUI();kickScanLoop();
+}
+$('scanViewSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;buzz();setScanView(b.dataset.v)};
+$('bGhostToggle').onclick=()=>{buzz();ghostOn=!ghostOn;updateCompassUI();drawScanCanvas()};
+$('bScanPrevFx').onclick=()=>{buzz();scanPrevAnim=!scanPrevAnim;$('bScanPrevFx').textContent=scanPrevAnim?'■ Stop 3D':'▶ Simula 3D';kickScanLoop()};
+$('sideCompass').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;buzz();activeSide=b.dataset.side;
+  if(scanView==='3d'){orbitYaw={f:0,r:-Math.PI/2,b:Math.PI,l:Math.PI/2}[activeSide];orbitPitch=0.14}
+  updateCompassUI();drawScanCanvas();
+};
+
+/* Pointer interactions on Scan Canvas (Drag to orbit in 3D, Drag/Select LED in 2D Side) */
+{let drag=false,sx=0,sy=0,moved=false;
+  const loc=e=>{const r=mc.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+  mc.addEventListener('pointerdown',e=>{
+    if(mapping||scanView==='cam')return;
+    const [x,y]=loc(e);sx=x;sy=y;moved=false;drag=true;mc.setPointerCapture(e.pointerId);
+    if(scanView==='side'&&activeSide==='f'&&map){
+      const R=mc._r;let best=-1,bd=24;
+      map.pts.forEach((p,i)=>{const d=Math.hypot(R.ox+p[0]*R.rw-x,R.oy+p[1]*R.rh-y);if(d<bd){bd=d;best=i}});
+      sel=best;if(sel>=0)buzz(5);updateCompassUI();drawScanCanvas();
+    }
+  });
+  mc.addEventListener('pointermove',e=>{
+    if(!drag)return;const [x,y]=loc(e);if(!moved&&Math.hypot(x-sx,y-sy)<4)return;moved=true;
+    if(scanView==='3d'){orbitYaw+=(x-sx)*0.012;orbitPitch=Math.max(-0.85,Math.min(0.85,orbitPitch+(y-sy)*0.01));sx=x;sy=y;drawScanCanvas();return}
+    if(scanView==='side'&&activeSide==='f'&&sel>=0&&map){const R=mc._r;map.pts[sel]=[Math.min(1,Math.max(0,(x-R.ox)/R.rw)),Math.min(1,Math.max(0,(y-R.oy)/R.rh)),'m'];drawScanCanvas()}
+  });
+  for(const ev of ['pointerup','pointercancel'])mc.addEventListener(ev,e=>{
+    if(!drag)return;
+    if(scanView==='3d'&&!moved&&mc._p3){
+      const [x,y]=loc(e);let best=-1,bd=22;
+      mc._p3.forEach(q=>{const d=Math.hypot(q.sx-x,q.sy-y);if(d<bd){bd=d;best=q.p.id}});
+      sel=best;if(sel>=0)buzz(5);updateCompassUI();drawScanCanvas();
+    } else if(scanView==='side'&&activeSide==='f'&&moved&&sel>=0){saveMap()}
+    drag=false;
+  });
+}
+
+$('bCam').onclick=async()=>{buzz();if(stream){camOff();setScanView('3d')}else await camOn();$('bCam').textContent=stream?'Chiudi Camera':'Attiva Camera'};
+$('bLive').onclick=()=>{buzz();liveMap(activeSide)};
+$('bStopMap').onclick=()=>{abortMap=true};
+$('bSeq').onclick=()=>{buzz();videoSeq()};
+$('vid').onchange=e=>{const f=e.target.files[0];if(f)analyzeVideo(f);e.target.value=''};
+$('bDelSide').onclick=()=>{
+  if(!map)return;buzz();
+  if(activeSide==='f'){map=null;sel=-1;sideImgs={};saveMap();toast('Mappa completa eliminata')}
+  else if(map.sides&&map.sides[activeSide]){delete map.sides[activeSide];delete sideImgs[activeSide];saveMap();toast(`Lato ${SIDES[activeSide]} eliminato`)}
+};
+$('bIdent').onclick=()=>{if(sel<0||!map){camMsg('Tocca prima un LED sulla mappa 3D o 2D per selezionarlo.',1);return}const i=sel;
+  stopAnim();q(async()=>{await enterDraw();await send(P.dood(i,2,100,WHITE,100),'DOOD LED '+i+' (identifica)');cells[i]=WHITE;paintCell(i);drawPaintMap();sent[i]=null})};
+$('bInterp').onclick=()=>{if(!map)return;map.pts=interp(map.pts);saveMap();toast('Punti stimati ricalcolati')};
+$('bCopyMap').onclick=async()=>{if(!map){toast('Non c\'è ancora una mappa da copiare',1);return}
+  const out={n:map.pts.length,aspect:+map.aspect.toFixed(4),pts:map.pts.map(p=>[+p[0].toFixed(4),+p[1].toFixed(4),p[2]])};
+  if(map.sides){out.sides={};for(const [k,v] of Object.entries(map.sides))out.sides[k]={aspect:+(v.aspect||1).toFixed(4),pts:v.pts.map(p=>p?[+p[0].toFixed(4),+p[1].toFixed(4)]:null)}}
+  const t=JSON.stringify(out),ta=$('mapTxt');ta.value=t;ta.hidden=false;
+  try{await navigator.clipboard.writeText(t);toast('Mappa copiata negli appunti')}catch{toast('Copia la mappa dal riquadro')}};
+$('bImport').onclick=()=>{const ta=$('mapTxt');if(ta.hidden||!ta.value.trim()){ta.hidden=false;ta.value='';ta.focus();toast('Incolla la mappa e tocca di nuovo Importa');return}
+  try{const o=JSON.parse(ta.value);if(!Array.isArray(o.pts)||o.pts.length<2||!o.pts.every(p=>Array.isArray(p)&&isFinite(p[0])&&isFinite(p[1])))throw 0;
+    map={pts:o.pts.map(p=>[+p[0],+p[1],['f','i','m'].includes(p[2])?p[2]:'m']),aspect:+o.aspect||1,img:null,sides:o.sides||undefined};
+    if(map.pts.length!==cells.length){$('cnt').value=map.pts.length;remember();build()}sel=-1;saveMap();loadSideImages();toast('Mappa importata')}
+  catch{toast('Il testo incollato non è una mappa valida',1)}};
+
+/* ---------- Coreografie e Testo/Pixel ---------- */
+const hsv=h=>hsv2(((h%1)+1)%1,1);
+const mixc=(a,b,f)=>a.map((v,k)=>Math.round(v+(b[k]-v)*f));
+const fr=x=>x-Math.floor(x);
+const qz=(x,n)=>Math.min(n-1,Math.floor(x*n))/(n-1);
+const hash=i=>fr(Math.sin(i*127.1+311.7)*43758.5453);
 function opts(){const o={A:rgb($('ca').value),B:rgb($('cb').value),th:+$('ang').value,n:+$('bands').value,per:+$('per').value,bri:+$('cbri').value,around:$('around').value==='1',step:+$('step').value||1,txt:$('txt').value,scroll:$('scroll').value,bgOff:$('bgoff').value==='1',pix:$('pix').value},g=geom(),k=o.th+(o.around?'a':'');
   if(g.key!==k){const c=Math.cos(o.th*Math.PI/180),s=Math.sin(o.th*Math.PI/180),d=g.pts.map(p=>g.ok?p.x*c+p.y*s:(o.th>90&&o.th<=270?1-p.i:p.i)),lo=Math.min(...d),hi=Math.max(...d);
     g.pts.forEach((p,i)=>p.s=o.around?p.th:hi>lo?(d[i]-lo)/(hi-lo):0);g.key=k}
   return o}
-/* ---------- Testo e immagini pixelate ---------- */
-/* carattere 5x7: 5 colonne, bit 0 = riga in alto */
 const FONT={A:[124,18,17,18,124],B:[127,73,73,73,54],C:[62,65,65,65,34],D:[127,65,65,34,28],E:[127,73,73,73,65],F:[127,9,9,9,1],G:[62,65,73,73,122],
   H:[127,8,8,8,127],I:[65,127,65],J:[32,64,65,63,1],K:[127,8,20,34,65],L:[127,64,64,64,64],M:[127,2,28,2,127],N:[127,4,8,16,127],O:[62,65,65,65,62],
   P:[127,9,9,9,6],Q:[62,65,81,33,94],R:[127,9,25,41,70],S:[38,73,73,73,50],T:[1,1,127,1,1],U:[63,64,64,64,63],V:[31,32,64,32,31],W:[63,64,56,64,63],
@@ -820,18 +1370,14 @@ const PIXSETS={
   'Pupazzo':['..###...','..###...','...#....','.#####..','#######.','#######.','.#####..','........'],
   'Vuota':['........','........','........','........','........','........','........','........']};
 const pixDefault=PIXSETS['Cuore'].join('');
-/* bitmap {w,h,on(x,y)} del testo (in fila se orizzontale, una lettera sotto l'altra se verticale) o dell'immagine 8x8 */
 function textBitmap(t,vert){const ch=[...(t||' ').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')].map(c=>FONT[c]||FONT['?']);
   if(vert){const w=5,h=ch.length*8;return{w,h,on:(x,y)=>{const c=ch[Math.floor(y/8)],r=y%8;if(!c||r>6)return false;const o=Math.floor((5-c.length)/2),col=c[x-o];return !!(col&&(col>>r)&1)}}}
   const cols=[];ch.forEach((c,i)=>{if(i)cols.push(0);cols.push(...c)});return{w:cols.length,h:7,on:(x,y)=>!!((cols[x]>>y)&1)}}
 function pixBitmap(s){s=(s&&s.length===64)?s:pixDefault;return{w:8,h:8,on:(x,y)=>s[y*8+x]==='#'}}
-/* disposizione del bitmap sull'albero: celle quadrate; orizzontale = altezza piena e scorre da destra a sinistra,
-   verticale = larghezza piena e sale dal basso; len = numero di passi per un giro completo */
 const scrollCache={key:'',v:null};
 function scrollCtx(kind,o){const g=geom(),key=kind+'|'+(kind==='t'?o.txt:o.pix)+'|'+o.scroll+'|'+g.pts.length+'|'+g.ok;if(scrollCache.key===key)return scrollCache.v;
   const vert=o.scroll==='v',bm=kind==='t'?textBitmap(o.txt,vert):pixBitmap(o.pix),{x0,x1,y0,y1}=g.bb,W=x1-x0,H=y1-y0;let v;
-  if(o.scroll==='a'){/* avvolto attorno all'albero: righe dall'altezza, colonne dall'angolo; giro intero = circonferenza in celle */
-    const rm=g.pts.reduce((s,p)=>s+p.rad,0)/g.pts.length,circ=Math.max(bm.w+2,Math.round(2*Math.PI*rm*(W/2||1)/((H||W||1)/bm.h)));
+  if(o.scroll==='a'){const rm=g.pts.reduce((s,p)=>s+p.rad,0)/g.pts.length,circ=Math.max(bm.w+2,Math.round(2*Math.PI*rm*(W/2||1)/((H||W||1)/bm.h)));
     v={len:bm.w+circ,at:(p,k)=>{const row=Math.min(bm.h-1,Math.floor((1-p.h)*bm.h)),col=Math.floor(fr(p.th+.5/circ)*circ),x=((col+k)%(bm.w+circ))-circ;return x>=0&&x<bm.w&&bm.on(x,row)}}}
   else if(!vert){const cell=H>1e-6?H/bm.h:(W||1)/Math.max(8,bm.w),vis=Math.max(1,Math.ceil((W||cell)/cell)),off=H>1e-6?0:Math.floor(bm.h/2);
     v={len:bm.w+vis,at:(p,k)=>{const row=H>1e-6?Math.min(bm.h-1,Math.floor((y1-p.y)/cell)):off,x=Math.floor((p.x-x0)/cell)+k-vis;return x>=0&&x<bm.w&&bm.on(x,row)}}}
@@ -853,8 +1399,8 @@ const DS=[
   {n:'Cerchi',anim:1,f:(p,t,o)=>Math.floor(fr(p.r-t/o.per)*o.n)%2?o.B:o.A},
   {n:'Riempi e svuota',anim:1,f:(p,t,o)=>{const k=fr(t/o.per)*2;return k<1?(p.s<k?o.A:o.B):(p.s<k-1?o.B:o.A)}},
   {n:'Pioggia di luci',anim:1,f:(p,t,o)=>fr(t/o.per*2+hash(p.id+.5))<.12?o.A:o.B},
-  {n:'Testo',anim:1,len:o=>scrollCtx('t',o).len,f:scrollF('t')},
-  {n:'Immagine',anim:1,len:o=>scrollCtx('i',o).len,f:scrollF('i')},
+  {n:'Testo',anim:1,pixOnly:1,len:o=>scrollCtx('t',o).len,f:scrollF('t')},
+  {n:'Immagine',anim:1,pixOnly:1,len:o=>scrollCtx('i',o).len,f:scrollF('i')},
   {n:'Neve che cade',anim:1,f:(p,t,o)=>{const c=Math.floor(p.u*o.n*1.5),y=1-fr(hash(c+.37)+t/o.per);return Math.abs(p.v-y)<.08||Math.abs(p.v-y+1)<.08?o.A:o.B}},
   {n:'Ghirlanda a spirale',anim:1,f:(p,t,o)=>fr(p.v*o.n/2+p.u*.8-t/o.per)<.35?o.A:o.B},
   {n:'Stella sulla punta',anim:1,f:(p,t,o)=>p.v>.86?(fr(t/o.per*2)<.5?o.A:WHITE):(hash(p.id*1.7+Math.floor(t/o.per*o.n))<.12?WHITE:o.B)},
@@ -865,82 +1411,210 @@ const DS=[
   {n:'Fuochi d\'artificio',anim:1,f:(p,t,o)=>{const q=t/o.per*2,k=Math.floor(q),ph=fr(q),cx=.2+.6*hash(k+.11),cy=.35+.5*hash(k+.53),d=Math.hypot(p.u-cx,p.v-cy);return Math.abs(d-ph*.55)<.07?hsv(hash(k+.29)):o.B}}
 ];
 DS.forEach((d,i)=>d.id=i);
-$('dsS').innerHTML=DS.filter(d=>!d.anim).map(d=>`<button type="button" data-d="${d.id}" aria-pressed="false">${d.n}</button>`).join('');
-$('dsA').innerHTML=DS.filter(d=>d.anim).map(d=>`<button type="button" data-d="${d.id}" aria-pressed="false">${d.n}</button>`).join('');
-function markDs(){document.querySelectorAll('#dsS button,#dsA button').forEach(b=>b.setAttribute('aria-pressed',String(!!cur&&+b.dataset.d===cur.id)));$('bStopCh').hidden=!anim}
+$('dsS').innerHTML=DS.filter(d=>!d.anim&&!d.pixOnly).map(d=>`<button type="button" class="ds-pill" data-d="${d.id}" aria-pressed="false"><i class="ds-dot"></i>${d.n}</button>`).join('');
+$('dsA').innerHTML=DS.filter(d=>d.anim&&!d.pixOnly).map(d=>`<button type="button" class="ds-pill" data-d="${d.id}" aria-pressed="false"><i class="ds-dot"></i>${d.n}</button>`).join('');
+function markDs(){
+  document.querySelectorAll('#dsS button,#dsA button').forEach(b=>b.setAttribute('aria-pressed',String(mode==='choreo'&&!!cur&&+b.dataset.d===cur.id)));
+  $('bStopCh').hidden=!anim;
+  $('chActiveName').textContent=(mode==='choreo'&&cur)?cur.n:'Tocca per avviare';
+}
 function frame(d,t,o){return geom().pts.map(p=>{const v=d.f(p,t,o);return v.c?v:{c:v,m:2}})}
 const kOf=(v,o)=>(v.c[0]|v.c[1]|v.c[2])?v.c.join(',')+','+v.m+','+o.bri:BLACK;
-function stopAnim(){const was=!!anim;anim=null;if(was)$('chStat').textContent='Coreografia fermata.';if(was||cur){cur=null;markDs();kickPrev()}if(!mapping)keepAwake(false);quietAcks=mapping}
-function startDesign(d){if(d.anim&&$('where').value==='ctl')return startSaved(d);buzz();cur=d;lastDs=d;mode='paint';fxId=null;markFx();sent=[];drawing=false;anim={d,t0:performance.now()};markDs();kickPrev();if(!power)setPower(true);if(d.anim)keepAwake(true);if(!looping)loop()}
+function stopAnim(){const was=!!anim;anim=null;if(was||cur){cur=null;markDs();kickPrev()}if(!mapping)keepAwake(false);quietAcks=mapping}
+function startDesign(d){
+  if(d.anim&&$('where').value==='ctl')return startSaved(d);
+  buzz();cur=d;mode='choreo';store.set('mode','choreo');markFx();sent=[];drawing=false;anim={d,t0:performance.now()};
+  markDs();syncQuickBri();kickPrev();if(!power)setPower(true);if(d.anim)keepAwake(true);if(!looping)loop();
+}
 async function doodOne(i,v,o){const ack=waitAck(t=>t.startsWith('DOODOK'),90);await send(P.dood(i,v.m,v.m===2?100:60,v.c,o.bri),'',true);
-  if(!await ack&&acks)return;/* senza conferma il LED resta da inviare: verrà ritentato */sent[i]=kOf(v,o);cells[i]=v.c;paintCell(i);stats.leds++}
+  if(!await ack&&acks)return;sent[i]=kOf(v,o);cells[i]=v.c;paintCell(i);stats.leds++}
 function toRuns(tg,o){const runs=[];for(const v of tg){const lit=v.c[0]|v.c[1]|v.c[2],c=v.c.map(x=>Math.round(x*o.bri/100)),m=lit?v.m:2,k=c.join(',')+','+m,L=runs[runs.length-1];
   if(L&&L.k===k&&L.n<65535)L.n++;else runs.push({k,n:1,b:[...c,m,m===2?100:60]})}return runs}
-/* DTARTCY mostra il fotogramma caricato. Se il controller risponde, l'app aspetta la risposta e,
-   se non arriva, lo rimanda una volta; se non risponde mai, lascia solo una pausa fissa. */
 let dtAck=null,dtMiss=0;
 async function showFrame(cy){const isAck=t=>/^(DTART|ERROR)/.test(t);
   for(let k=0;k<2;k++){const w=dtAck===false?null:waitAck(isAck,400);
     await send(named('DTARTCY',[cy]),'DTARTCY '+cy,cy===1);if(!w){await sleep(80);return}
     const r=await w;
     if(r){if(dtAck===null)log('Il controller risponde a DTARTCY: '+r);dtAck=true;dtMiss=0;await sleep(30);return}
-    if(dtAck===null){if(++dtMiss>=3){dtAck=false;log('Il controller non risponde a DTARTCY: uso una pausa fissa dopo ogni fotogramma.')}await sleep(80);return}
-    log(k?'DTARTCY ancora senza risposta: la striscia potrebbe restare spenta.':'DTARTCY senza risposta: lo rimando.','err')}
+    if(dtAck===null){if(++dtMiss>=3){dtAck=false;log('Il controller non risponde a DTARTCY: uso pausa fissa.')}await sleep(80);return}
+    log(k?'DTARTCY ancora senza risposta.':'DTARTCY senza risposta: rimando.','err')}
   await sleep(80)}
 async function bulk(tg,o,runs,cy=1,fast=false){if(!cCol)return false;const per=bigBulk?14:2,frames=[];
   for(let s=0;s<runs.length;s+=per){const d=[];for(const r of runs.slice(s,s+per))d.push(r.n>>8,r.n&255,...r.b);const f=new Uint8Array(per*7+2);f[0]=d.length+1;f[1]=frames.length&255;f.set(d,2);frames.push(f)}
-  const t0=performance.now(),fail=why=>{log(`Fotogramma non inviato: ${why} (${frames.length} pezzi, ${runs.length} tratti${fast?', veloce':''}, dopo ${Math.round(performance.now()-t0)} ms)`,'err');if(++bulkFail>=2&&bulkState<1){bulkState=-1;log('Il controller non accetta l\'invio in blocco: uso un LED alla volta.')}return false};
-  const ok=waitAck(t=>t.startsWith('DOOTOK'),900);await send(named('DOOT',[frames.length&255],4),'',true);if(!await ok)return fail('nessun DOOTOK all\'inizio');
+  const t0=performance.now(),fail=why=>{log(`Fotogramma non inviato: ${why} (${frames.length} pezzi, ${runs.length} tratti)`,'err');if(++bulkFail>=2&&bulkState<1){bulkState=-1;log('Invio in blocco non accettato: passo a DOOD singolo.')}return false};
+  const ok=waitAck(t=>t.startsWith('DOOTOK'),900);await send(named('DOOT',[frames.length&255],4),'',true);if(!await ok)return fail('nessun DOOTOK');
   for(const [j,f] of frames.entries()){const a=fast?null:waitAck(t=>/^(DOOTREOK|ERROR)/.test(t),900);
-    try{await wr(cCol,f)}catch(e){if(bigBulk){bigBulk=false;log('Frame da 100 byte rifiutato: passo a frame più piccoli.');return false}return fail(`scrittura del pezzo ${j+1} rifiutata (${e&&e.message||e})`)}
-    if(a){const r=await a;if(!r||r.startsWith('ERROR'))return fail(`pezzo ${j+1}: `+(r?'risposta '+r:'nessuna conferma'))}}
-  const dn=waitAck(t=>/^(DOOTCPOK|ERROR)/.test(t),1200);await send(named('DOOTCP'),'',true);const r=await dn;if(!r||!r.startsWith('DOOTCPOK'))return fail('chiusura DOOTCP: '+(r?'risposta '+r:'nessuna conferma'));
-  await showFrame(cy);if(bulkState!==1)log('Invio in blocco accettato dal controller.');bulkState=1;bulkFail=0;drawing=true;
+    try{await wr(cCol,f)}catch(e){if(bigBulk){bigBulk=false;log('Frame 100 byte rifiutato: passo a frame ridotti.');return false}return fail(`scrittura pezzo ${j+1} rifiutata`)}
+    if(a){const r=await a;if(!r||r.startsWith('ERROR'))return fail(`pezzo ${j+1}: `+(r||'timeout'))}}
+  const dn=waitAck(t=>/^(DOOTCPOK|ERROR)/.test(t),1200);await send(named('DOOTCP'),'',true);const r=await dn;if(!r||!r.startsWith('DOOTCPOK'))return fail('DOOTCP '+(r||'timeout'));
+  await showFrame(cy);if(bulkState!==1)log('Invio in blocco accettato.');bulkState=1;bulkFail=0;drawing=true;
   tg.forEach((v,i)=>{sent[i]=kOf(v,o);cells[i]=v.c;paintCell(i)});stats.leds+=tg.length;return true}
-/* Coreografie in movimento con l'invio in blocco: sempre il fotogramma intero, mai mescolato
-   all'invio di un LED alla volta, a passo costante e calcolato per l'istante in cui comparirà. */
 async function streamStep(a,o,sp){const now=performance.now(),I=Math.max(60,sp.ft*1.15);
   let show=sp.last?sp.last+I:0;if(show-sp.ft<now)show=now+sp.ft;else await sleep(show-sp.ft-now);
   if(anim!==a)return;const tg=frame(a.d,(show-a.t0)/1000,o);
   if(sent.length!==tg.length)sent=Array(tg.length).fill(null);
   if(tg.every((v,i)=>kOf(v,o)===sent[i])){sp.last=show;return}
   const s0=performance.now(),ok=await q(()=>bulk(tg,o,toRuns(tg,o),1,$('fast').value==='1')),d=performance.now()-s0;
-  if(ok){sp.ft=sp.ft*.7+d*.3;sp.last=show;sp.nf++}else{sp.errs++;sp.last=0;sent=Array(tg.length).fill(null);/* fotogramma forse arrivato a metà: il prossimo va rimandato intero */await sleep(150)}}
-async function loop(){looping=true;quietAcks=true;const st=$('chStat');stats={leds:0,t:performance.now()};let lastUi=performance.now();
+  if(ok){sp.ft=sp.ft*.7+d*.3;sp.last=show;sp.nf++}else{sp.errs++;sp.last=0;sent=Array(tg.length).fill(null);await sleep(150)}}
+async function loop(){looping=true;quietAcks=true;stats={leds:0,t:performance.now()};let lastUi=performance.now();
   const sp={ft:300,last:0,nf:0,errs:0};
   try{while(anim){const a=anim,o=optsFor(a.d);
-    if(!cCmd){st.textContent='Anteprima: connetti la striscia per inviare il disegno.';break}
+    if(!cCmd){updateStageHud(a.d.n+' · anteprima offline');break}
     if(a.d.anim&&bulkState>=0&&cCol){await streamStep(a,o,sp);
-      const now=performance.now();if(now-lastUi>1000&&anim===a){preview('paint');
-        st.textContent=`${a.d.n}: ${(sp.nf*1000/(now-lastUi)).toFixed(1)} fotogrammi al secondo, ${Math.round(sp.ft)} ms per fotogramma`+($('fast').value==='1'?', invio veloce':'')+(sp.errs?`, ${sp.errs} errori di invio.`:'.');
-        lastUi=now;sp.nf=0}
+      const now=performance.now();if(now-lastUi>1000&&anim===a){updateStageHud(`${a.d.n} · ${(sp.nf*1000/(now-lastUi)).toFixed(1)} fps`);lastUi=now;sp.nf=0}
       continue}
     const t=(performance.now()-a.t0)/1000,tg=frame(a.d,a.d.anim?t:0,o),n=tg.length;
     if(sent.length!==n)sent=Array(n).fill(null);
     const ch=[];for(let i=0;i<n;i++)if(kOf(tg[i],o)!==sent[i])ch.push(i);
-    if(!ch.length){if(!a.d.anim){st.textContent=a.d.n+': inviato alla striscia.';anim=null;markDs();break}await sleep(30);continue}
+    if(!ch.length){if(!a.d.anim){updateStageHud(a.d.n+' · inviata');anim=null;markDs();break}await sleep(30);continue}
     let used=false;
     if(bulkState>=0&&ch.length>12){const runs=toRuns(tg,o);if(Math.ceil(runs.length/(bigBulk?14:2))+4<ch.length*.8)used=await q(()=>bulk(tg,o,runs))}
     if(!used){if(!drawing){await q(enterDraw);continue}
       ch.sort((x,y)=>((x-rr+n)%n)-((y-rr+n)%n));const b=ch.slice(0,a.d.anim?10:24);rr=(b[b.length-1]+1)%n;
       await q(async()=>{for(const i of b){if(anim!==a)break;await doodOne(i,tg[i],o)}})}
-    const now=performance.now();if(now-lastUi>500){lastUi=now;preview('paint');const sec=Math.max(.5,(now-stats.t)/1000);
-      st.textContent=`${a.d.n}: ${Math.round(stats.leds/sec)} LED aggiornati al secondo`+(bulkState===1?', invio in blocco attivo.':'.')}}}
-  finally{looping=false;quietAcks=mapping;preview('paint');if(!anim&&!mapping)keepAwake(false)}}
-function drawPrev(){raf=0;if(!pv.clientWidth)return;const d=cur||DS[6],g=geom(),o=optsFor(d),xs=g.pts.map(p=>p.x),ys=g.pts.map(p=>p.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
-  const asp=Math.min(3,Math.max(.6,(x1-x0+.15)/(y1-y0+.15))),{c,W:Wd,H}=fit(pv,asp),pad=16,k=Math.min((Wd-2*pad)/((x1-x0)||1),(H-2*pad)/((y1-y0)||1)),ox=(Wd-(x1-x0)*k)/2,oy=(H-(y1-y0)*k)/2;
-  c.fillStyle='#07080a';c.fillRect(0,0,Wd,H);
-  let t=d.anim?(performance.now()-(anim&&anim.d===d?anim.t0:cycT0))/1000:0;if(d.anim&&!anim&&$('where').value==='ctl'){const N=cycN(o),k=Math.floor(t/(+$('step').value||1))%N;t=k*o.per/N}const tg=frame(d,t,o);
-  c.globalCompositeOperation='lighter';
-  g.pts.forEach((p,i)=>{const v=tg[i],X=ox+(p.x-x0)*k,Y=oy+(y1-p.y)*k,lit=v.c[0]|v.c[1]|v.c[2],col=lit?`rgb(${v.c})`:'#262a31';
-    const bk=g.t3&&p.Z<0?.3:1;/* con la posizione 3D le luci dietro il tronco si vedono più tenui */if(lit){c.globalAlpha=.28*bk;c.fillStyle=col;c.beginPath();c.arc(X,Y,8,0,7);c.fill()}c.globalAlpha=bk;c.fillStyle=col;c.beginPath();c.arc(X,Y,3.2,0,7);c.fill()});c.globalAlpha=1;
-  c.globalCompositeOperation='source-over';
-  if(d.anim&&view==='show'&&sub==='ch')raf=requestAnimationFrame(drawPrev)}
+    const now=performance.now();if(now-lastUi>500){lastUi=now;const sec=Math.max(.5,(now-stats.t)/1000);updateStageHud(`${a.d.n} · ${Math.round(stats.leds/sec)} LED/s`)}}}
+  finally{looping=false;quietAcks=mapping;if(!anim&&!mapping)keepAwake(false)}}
+
+async function saveCycle(d,o,N,dur,tag){const pk=[],tr=[];
+  for(let i=0;i<N;i++){const runs=toRuns(frame(d,i*o.per/N,o),o);tr.push(runs.length);
+    for(let k=0;k<runs.length;k+=13){const b=[];for(const r of runs.slice(k,k+13))b.push(r.n>>8,r.n&255,...r.b);
+      pk.push({sc:i,f:new Uint8Array([5+b.length,pk.length&255,i,dur>>8,dur&255,4,...b])})}}
+  log(`${tag}: "${d.n}" in ${N} scene, ${pk.length} pacchetti`);
+  const no=m=>{log(tag+': '+m,'err');return m};
+  if(pk.length>255)return no(`servono ${pk.length} pacchetti (max 255): riduci bande o aumenta cambio scena`);
+  const a=waitAck(t=>/^(SPLAYOK|ERROR)/.test(t),1200);await send(named('SPLAY',[N,pk.length]),'SPLAY '+N+' '+pk.length,true);
+  let r=await a;if(!r||r.startsWith('ERROR'))return no('SPLAY '+(r||'timeout'));
+  for(const [i,{sc,f}] of pk.entries()){const w=waitAck(t=>/^(SPLAREOK|ERROR)/.test(t),1500);
+    try{await wr(cCol,f)}catch(e){return no(`pacchetto ${i+1} rifiutato`)}
+    r=await w;if(!r||r.startsWith('ERROR'))return no(`scena ${sc+1}: `+(r||'timeout'))}
+  const c=waitAck(t=>/^(SPLACPOK|ERROR)/.test(t),1500);await send(named('SPLACP'),'SPLACP',true);
+  r=await c;if(!r||r.startsWith('ERROR'))return no('SPLACP '+(r||'timeout'));
+  await send(named('STARTCY',[1]),'STARTCY 1');drawing=false;sent=[];cycT0=performance.now();return null}
+function startSaved(d){buzz();stopAnim();cur=d;mode='choreo';store.set('mode','choreo');markFx();markDs();cycT0=performance.now();syncQuickBri();kickPrev();if(!power)setPower(true);uploadCycle()}
+function uploadCycle(){clearTimeout(cycTimer);const d=cur;if(!d||!d.anim)return;
+  if(!cCmd){cycPending=true;updateStageHud(d.n+' · anteprima offline');return}cycPending=false;
+  const o=optsFor(d),N=cycN(o),dur=+$('step').value||1;updateStageHud(`${d.n} · salvo ${N} scene…`);
+  q(async()=>{if(cur!==d)return;quietAcks=true;let err;try{err=await saveCycle(d,o,N,dur,'Coreografia')}finally{quietAcks=mapping}if(cur!==d)return;
+    updateStageHud(err?`${d.n} · errore salvataggio`:`${d.n} · salvata (${N} scene)`);
+    if(err)toast('Coreografia non salvata: guarda il registro',1);else toast('Coreografia salvata sulla striscia')})}
+
+/* ---------- Sticky Live Stage Rendering (3D Orbit / 2D / Striscia) ---------- */
+function updateStageHud(txt){
+  if(txt){$('stageStat').textContent=txt;return}
+  if(!power){$('stageStat').textContent='Striscia spenta';return}
+  if(mode==='solid'){$('stageStat').textContent=$('style').value==='0'?'Tinta unita':'Stile '+(+$('style').value+1);return}
+  if(mode==='fx'){$('stageStat').textContent='Effetto '+(FX.indexOf(fxId)+1)+' (controller)';return}
+  if(mode==='paint'){$('stageStat').textContent='Disegno manuale';return}
+  $('stageStat').textContent=cur?cur.n:'Coreografia';
+}
+function evalStageColors(t){
+  const n=cells.length;
+  if(!power)return Array.from({length:n},()=>[24,27,34]);
+  if(mode==='solid'){
+    const st=+$('style').value,c1=rgb($('c1').value),c2=rgb($('c2').value),bri=+$('bri').value/100,dir=+$('dir').value?-1:1,spd=(+$('spd').value)/45;
+    return Array.from({length:n},(_,i)=>{
+      let col=c1;
+      if(st>0){const phase=fr(i/Math.max(8,n/6)+dir*t*spd+(st%3)*.2);col=st%2?(phase<.5?c1:c2):mixc(c1,c2,.5+.5*Math.sin(phase*Math.PI*2))}
+      return col.map(v=>Math.round(v*(.25+.75*bri)));
+    });
+  }
+  if(mode==='fx'){
+    const bri=+$('fxbri').value/100,dir=+$('fxdir').value?-1:1,spd=(+$('fxspd').value)/40,idx=FX.indexOf(fxId);
+    return Array.from({length:n},(_,i)=>{
+      const k=Math.floor(fr(i/n*3+dir*t*spd+idx*.13)*7);
+      return PALETTE[k].map(v=>Math.round(v*(.25+.75*bri)));
+    });
+  }
+  if(mode==='paint')return cells.map(c=>(c[0]|c[1]|c[2])?c:[24,27,34]);
+  const d=cur||DS[19],o=optsFor(d);
+  let te=d.anim?t:0;
+  if(d.anim&&!anim&&$('where').value==='ctl'){const N=cycN(o),k=Math.floor(t/(+$('step').value||1))%N;te=k*o.per/N}
+  return frame(d,te,o).map(v=>v.c);
+}
+function drawPrev(){
+  raf=0;if(!pv.clientWidth||view!=='lights')return;
+  const W=pv.clientWidth,H=pv.clientHeight||178,r=dpr();
+  if(pv.width!==Math.round(W*r)||pv.height!==Math.round(H*r)){pv.width=Math.round(W*r);pv.height=Math.round(H*r)}
+  const c=pv.getContext('2d');c.setTransform(r,0,0,r,0,0);
+  c.fillStyle='#030407';c.fillRect(0,0,W,H);
+  const t=(performance.now()-(anim?anim.t0:cycT0))/1000;
+  const cols=evalStageColors(t),g=geom();
+  $('stageHint').textContent=stageView==='3d'?(mapOk()?'Trascina per ruotare 3D':'Anteprima 3D stimata'):stageView==='2d'?'Vista frontale 2D':'Ordine lineare LED';
+
+  if(stageView==='strip'){
+    const n=cols.length,colsN=Math.min(30,Math.max(10,Math.ceil(Math.sqrt(n*2.4)))),rowsN=Math.ceil(n/colsN);
+    const padX=16,padY=18,cw=(W-2*padX)/colsN,ch=(H-2*padY)/Math.max(1,rowsN),rad=Math.max(2.4,Math.min(6,Math.min(cw,ch)*.35));
+    cols.forEach((col,i)=>{
+      const cx=padX+(i%colsN+.5)*cw,cy=padY+(Math.floor(i/colsN)+.5)*ch,lit=power&&(col[0]|col[1]|col[2]);
+      if(lit){c.globalAlpha=.3;c.fillStyle=css(col);c.beginPath();c.arc(cx,cy,rad*2,0,7);c.fill()}
+      c.globalAlpha=1;c.fillStyle=lit?css(col):'#1e222b';c.beginPath();c.arc(cx,cy,rad,0,7);c.fill();
+    });
+  } else {
+    const yaw=stageView==='2d'?0:orbitYaw,pitch=stageView==='2d'?0:orbitPitch;
+    const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+    const raw=g.pts.map(p=>{
+      if(stageView==='2d'&&g.ok)return{id:p.id,x:p.x,y:p.y,z:g.t3?p.Z:0};
+      const y0=p.h*2-1,rx=p.X*cy-p.Z*sy,rz0=p.X*sy+p.Z*cy;
+      return{id:p.id,x:rx,y:y0*cp-rz0*sp,z:y0*sp+rz0*cp};
+    });
+    const xs=raw.map(p=>p.x),ys=raw.map(p=>p.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+    const pad=18,k=Math.min((W-2*pad)/((x1-x0)||1),(H-2*pad)/((y1-y0)||1)),ox=(W-(x1-x0)*k)/2,oy=(H-(y1-y0)*k)/2;
+    c.globalCompositeOperation='lighter';
+    raw.sort((a,b)=>a.z-b.z).forEach(p=>{
+      const v=cols[p.id],X=ox+(p.x-x0)*k,Y=oy+(y1-p.y)*k,lit=power&&(v[0]|v[1]|v[2]),col=lit?css(v):'#222731';
+      const bk=p.z<-0.05?.35:1;
+      if(lit){c.globalAlpha=.26*bk;c.fillStyle=col;c.beginPath();c.arc(X,Y,7.5,0,7);c.fill()}
+      c.globalAlpha=bk;c.fillStyle=col;c.beginPath();c.arc(X,Y,3.1,0,7);c.fill();
+    });
+    c.globalAlpha=1;c.globalCompositeOperation='source-over';
+  }
+  updateStageHud();
+  const needsAnim=power&&(mode==='fx'||(mode==='solid'&&+$('style').value>0)||(mode==='choreo'&&(cur||DS[19]).anim));
+  if(needsAnim)raf=requestAnimationFrame(drawPrev);
+}
 function kickPrev(){if(raf)cancelAnimationFrame(raf);raf=0;drawPrev()}
+{let down=false,lx=0,ly=0;
+  pv.addEventListener('pointerdown',e=>{if(stageView!=='3d')return;down=true;lx=e.clientX;ly=e.clientY;pv.setPointerCapture(e.pointerId)});
+  pv.addEventListener('pointermove',e=>{if(!down)return;orbitYaw+=(e.clientX-lx)*0.014;orbitPitch=Math.max(-0.8,Math.min(0.8,orbitPitch+(e.clientY-ly)*0.01));lx=e.clientX;ly=e.clientY;if(!raf)drawPrev()});
+  for(const ev of ['pointerup','pointercancel'])pv.addEventListener(ev,()=>{down=false});
+}
+$('bResetOrbit').onclick=()=>{buzz();orbitYaw=0;orbitPitch=0.1;drawPrev()};
+$('bCompactStage').onclick=()=>{buzz();$('stagePane').classList.toggle('compact');drawPrev()};
+seg($('stageSeg'),{get value(){return stageView},set value(v){stageView=v;store.set('stageView',v)}},()=>{$('bResetOrbit').hidden=stageView!=='3d';kickPrev()});
+$('bResetOrbit').hidden=stageView!=='3d';
+
+/* Quick Brightness synced with active mode */
+function syncQuickBri(){
+  const src=mode==='fx'?$('fxbri'):(mode==='choreo'||lightTab==='pix'?$('cbri'):$('bri'));
+  $('qBri').value=src.value;$('vQBri').textContent=src.value+' %';
+}
+$('qBri').addEventListener('input',()=>{
+  const v=$('qBri').value;$('vQBri').textContent=v+' %';
+  if(mode==='fx'||lightTab==='fx'){$('fxbri').value=v;remember();if(mode==='fx')sendFx()}
+  else if(mode==='choreo'||lightTab==='choreo'||lightTab==='pix'){$('cbri').value=v;chChanged()}
+  else{$('bri').value=v;solid()}
+});
+
+/* Light Sub-Modes (Colore / Effetti / Coreografie / Testo & Px) */
+function setLightTab(t){
+  lightTab=t;store.set('lightTab',t);
+  $('lightModeSeg').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===t)));
+  ['solid','fx','choreo','pix'].forEach(k=>$('lp-'+k).hidden=k!==t);
+  if(t==='solid')W1.draw();
+  syncQuickBri();kickPrev();
+}
+seg($('lightModeSeg'),{get value(){return lightTab},set value(v){lightTab=v}},()=>setLightTab(lightTab));
+
 document.querySelectorAll('#dsS,#dsA').forEach(el=>el.onclick=e=>{const b=e.target.closest('button');if(b)startDesign(DS[+b.dataset.d])});
+$('bRunText').onclick=()=>startDesign(DS[12]);
+$('bRunPix').onclick=()=>startDesign(DS[13]);
+
 const chChanged=()=>{labels();remember();syncChips();kickPrev();if(anim&&!looping)loop();if(savedMode()){clearTimeout(cycTimer);cycTimer=setTimeout(uploadCycle,800)}};
-for(const id of ['ca','cb','ang','bands','per','cbri','step','txt'])$(id).addEventListener('input',chChanged);
-seg($('scrollSeg'),$('scroll'),chChanged);seg($('aroundSeg'),$('around'),chChanged);seg($('bgSeg'),$('bgoff'),chChanged);
+for(const id of ['ca','cb','ang','bands','per','step','txt'])$(id).addEventListener('input',chChanged);
+seg($('scrollSeg'),$('scroll'),chChanged);
+seg($('aroundSeg'),$('around'),()=>{$('angWrap').hidden=$('around').value==='1';chChanged()});
+$('angWrap').hidden=$('around').value==='1';
+seg($('bgSeg'),$('bgoff'),chChanged);
 if($('pix').value.length!==64)$('pix').value=pixDefault;
 $('pxSets').innerHTML=Object.keys(PIXSETS).map(k=>`<button type="button" data-k="${k}">${k}</button>`).join('');
 $('pxGrid').innerHTML=[...Array(64)].map((_,i)=>`<button type="button" data-i="${i}" aria-label="Casella ${i%8+1}, riga ${Math.floor(i/8)+1}"></button>`).join('');
@@ -948,123 +1622,55 @@ const markPix=()=>{const s=$('pix').value;$('pxGrid').style.setProperty('--pxc',
 $('pxSets').onclick=e=>{const b=e.target.closest('button');if(!b)return;buzz();$('pix').value=PIXSETS[b.dataset.k].join('');markPix();chChanged()};
 $('pxGrid').onclick=e=>{const b=e.target.closest('button');if(!b)return;buzz(5);const i=+b.dataset.i,s=$('pix').value;$('pix').value=s.slice(0,i)+(s[i]==='#'?'.':'#')+s.slice(i+1);markPix();chChanged()};
 $('ca').addEventListener('input',markPix);markPix();
-for(const id of ['slot','thr'])$(id).addEventListener('input',()=>{labels();remember()});
+for(const id of ['slot','thr'])$(id).addEventListener('input',()=>{labels();remember();if(view==='scan')drawScanCanvas()});
 $('bStopCh').onclick=()=>{buzz();stopAnim()};
 seg($('fastSeg'),$('fast'),remember);
 const showWhere=()=>{const c=$('where').value==='ctl';$('ctlOpts').hidden=!c;$('liveOpts').hidden=c};
 seg($('whereSeg'),$('where'),()=>{remember();showWhere();const d=cur&&cur.anim?cur:null;if(d){stopAnim();startDesign(d)}});showWhere();
 
-/* ---------- Prove sul controller ---------- */
-const num=(id,lo,hi)=>Math.max(lo,Math.min(hi,Math.round(+$(id).value||0)));
-function lab(){if(!cCmd){toast('Prima connetti la striscia',1);return false}buzz();stopAnim();return true}
-const waveFrame=()=>{const o=opts();return{o,tg:frame(DS.find(d=>d.n==='Onde'),0,o)}};
-$('bTestCy').onclick=()=>{if(!lab())return;const v=num('tCy',0,255);
-  q(async()=>{const {o,tg}=waveFrame();log('PROVA 1: carico "Onde" come immagine e mando DTARTCY '+v);
-    if(await bulk(tg,o,toRuns(tg,o),v)){mode='paint';preview('paint');toast('DTARTCY '+v+' inviato: guarda se la striscia si muove')}
-    else toast('Il controller non ha accettato l\'immagine: guarda il registro',1)})};
-$('bTestMult').onclick=()=>{if(!lab())return;const k=num('tFx',1,10),id=FX[k-1],spd=num('tSpd',0,100),dir=num('tDir',0,1);
-  q(async()=>{const o=opts(),nc=num('tColors',2,255),pal=[...Array(nc)].map((_,i)=>i<Math.ceil(nc/2)?o.A:o.B),pct=o.bri;
-    log(`PROVA 2: effetto ${k} con ${nc} colori (${Math.ceil(nc/2)} A e ${nc-Math.ceil(nc/2)} B), velocità ${spd}, direzione ${dir}`);
-    const ack=waitAck(t=>t.startsWith('MULTOK'));await send(P.mult(id,dir,spd,pal.length,pct),'MULT effetto '+k+' con '+pal.length+' colori');
-    if(!await ack)log('Nessun MULTOK: forse il controller non accetta '+pal.length+' colori','err');
-    await colourFrames(pct,pal);drawing=false;sent=[];mode='fx';fxId=id;markFx();preview('fx');toast('Effetto '+k+' con '+nc+' colori inviato: guarda quali colori compaiono')})};
-$('bTestMode').onclick=()=>{if(!lab())return;const m=num('tMode',0,255),spd=num('tMSpd',0,100);
-  q(async()=>{const o=opts();log(`PROVA 3: tutta la striscia col colore A, modo ${m}, velocità ${spd}`);drawing=false;await enterDraw();
-    await send(P.fill(cells.length,m,spd,o.A,o.bri),'DOOD riempi '+cells.length+' LED modo '+m+' velocità '+spd);sent=[];mode='paint';toast('Modo '+m+' inviato')})};
-$('bTestWave').onclick=()=>{if(!lab())return;const m=num('tMode',0,255),spd=num('tMSpd',0,100),D=Math.max(.5,Math.min(30,+$('tSpread').value||3))*1000;
-  q(async()=>{const o=opts(),order=geom().pts.slice().sort((a,b)=>a.s-b.s);
-    log(`PROVA 4: ${order.length} LED col colore A, modo ${m}, velocità ${spd}, partenze distribuite su ${D/1000} s lungo la direzione di "Onde"`);
-    drawing=false;await enterDraw();await send(P.fill(cells.length,2,100,K,100),'',true);await sleep(300);
-    quietAcks=true;let late=0;const t0=performance.now();
-    try{for(const p of order){const w=t0+p.s*D-performance.now();if(w>4)await sleep(w);else late=Math.max(late,-w);
-      await send(P.dood(p.id,m,spd,o.A,o.bri),'',true)}}finally{quietAcks=false}
-    sent=[];mode='paint';log(`PROVA 4 finita in ${((performance.now()-t0)/1000).toFixed(1)} s, ritardo massimo sul programma ${Math.round(late)} ms`);
-    toast('Invio finito: guarda se l\'onda continua a scorrere')})};
-
-/* Prova 5: ciclo di scene salvato sul controller, ricostruito dal log dell'app originale (13 dic):
-   SPLAY n 2 → SPLAYOK; per ogni scena 17 byte in chiaro: 10 i i durata(2 byte) + 12 byte → SPLAREOK; SPLACP → SPLACPOK; STARTCY 1. */
-$('bTestPlay').onclick=()=>{if(!lab())return;const dur=num('tScDur',1,65535);
-  const sc=[];for(const id of ['tSc1','tSc2','tSc3']){const t=$(id).value.trim();if(!t)continue;
-    const b=t.split(/[\s,]+/).map(x=>parseInt(x,16));if(b.length!==12||b.some(x=>!(x>=0&&x<256))){toast(id.replace('tSc','Scena ')+': servono 12 byte esadecimali',1);return}sc.push(b)}
-  if(!sc.length){toast('Scrivi almeno una scena',1);return}
-  q(async()=>{log(`PROVA 5: ciclo di ${sc.length} scene, ${dur} s ciascuna`);
-    const a=waitAck(t=>/^(SPLAYOK|ERROR)/.test(t),1200);await send(named('SPLAY',[sc.length,sc.length]),'SPLAY '+sc.length+' '+sc.length);
-    let r=await a;if(!r||r.startsWith('ERROR')){log('PROVA 5: SPLAY '+(r?'rifiutato: '+r:'senza risposta'),'err');toast('Il controller non ha accettato SPLAY',1);return}
-    for(const [i,b] of sc.entries()){const f=new Uint8Array([16,i,i,dur>>8,dur&255,...b]);
-      const w=waitAck(t=>/^(SPLAREOK|ERROR)/.test(t),1200);await wr(cCol,f);log('→ scena '+(i+1)+' (in chiaro su 960a)  '+hex(f));
-      r=await w;if(!r||r.startsWith('ERROR')){log('PROVA 5: scena '+(i+1)+' '+(r?'rifiutata: '+r:'senza risposta'),'err');toast('Scena '+(i+1)+' non accettata',1);return}}
-    const c=waitAck(t=>/^(SPLACPOK|ERROR)/.test(t),1200);await send(named('SPLACP'),'SPLACP');
-    r=await c;if(!r||r.startsWith('ERROR')){log('PROVA 5: SPLACP '+(r?'rifiutato: '+r:'senza risposta'),'err');toast('Il controller non ha chiuso il ciclo',1);return}
-    await send(named('STARTCY',[1]),'STARTCY 1');drawing=false;sent=[];mode='fx';preview('fx');
-    toast('Ciclo avviato: guarda se le scene si alternano da sole')})};
-
-/* Coreografie salvate sul controller: un giro diviso in N scene-disegno (tipo 4), dal log dell'app originale:
-   SPLAY [scene] [pacchetti]; ogni pacchetto [5+7k] [n° pacchetto] [n° scena] durata(2 byte, secondi) 04 + al massimo 13 tratti
-   (n LED a 2 byte, R G B, modo, velocità); SPLACP; STARTCY 1. Il controller conta la durata in secondi interi (minimo 1). */
-async function saveCycle(d,o,N,dur,tag){const pk=[],tr=[];
-  for(let i=0;i<N;i++){const runs=toRuns(frame(d,i*o.per/N,o),o);tr.push(runs.length);
-    for(let k=0;k<runs.length;k+=13){const b=[];for(const r of runs.slice(k,k+13))b.push(r.n>>8,r.n&255,...r.b);
-      pk.push({sc:i,f:new Uint8Array([5+b.length,pk.length&255,i,dur>>8,dur&255,4,...b])})}}
-  log(`${tag}: "${d.n}" in ${N} scene, durata ${dur} (byte ${hex([dur>>8,dur&255])}), un giro di ${o.per} s, tratti per scena da ${Math.min(...tr)} a ${Math.max(...tr)}, ${pk.length} pacchetti`);
-  const no=m=>{log(tag+': '+m,'err');return m};
-  if(pk.length>255)return no(`servono ${pk.length} pacchetti, il massimo è 255: usa meno bande o cambi scena più distanziati`);
-  const a=waitAck(t=>/^(SPLAYOK|ERROR)/.test(t),1200);await send(named('SPLAY',[N,pk.length]),'SPLAY '+N+' '+pk.length,true);
-  let r=await a;if(!r||r.startsWith('ERROR'))return no('SPLAY '+(r?'rifiutato: '+r:'senza risposta'));
-  for(const [i,{sc,f}] of pk.entries()){const w=waitAck(t=>/^(SPLAREOK|ERROR)/.test(t),1500);
-    try{await wr(cCol,f)}catch(e){return no(`pacchetto ${i+1} (scena ${sc+1}) non scritto: ${e&&e.message||e}`)}
-    r=await w;if(!r||r.startsWith('ERROR'))return no(`pacchetto ${i+1} (scena ${sc+1}) `+(r?'rifiutato: '+r:'senza risposta'))}
-  const c=waitAck(t=>/^(SPLACPOK|ERROR)/.test(t),1500);await send(named('SPLACP'),'SPLACP',true);
-  r=await c;if(!r||r.startsWith('ERROR'))return no('SPLACP '+(r?'rifiutato: '+r:'senza risposta'));
-  await send(named('STARTCY',[1]),'STARTCY 1');drawing=false;sent=[];cycT0=performance.now();return null}
-function startSaved(d){buzz();stopAnim();cur=d;lastDs=d;mode='paint';fxId=null;markFx();markDs();cycT0=performance.now();kickPrev();if(!power)setPower(true);uploadCycle()}
-function uploadCycle(){clearTimeout(cycTimer);const d=cur,st=$('chStat');if(!d||!d.anim)return;
-  if(!cCmd){cycPending=true;st.textContent='Anteprima: connetti la striscia per salvare la coreografia sul controller.';return}cycPending=false;
-  const o=optsFor(d),N=cycN(o),dur=+$('step').value||1;st.textContent=`${d.n}: salvo ${N} scene sul controller…`;
-  q(async()=>{if(cur!==d)return;quietAcks=true;let err;try{err=await saveCycle(d,o,N,dur,'Coreografia')}finally{quietAcks=mapping}if(cur!==d)return;
-    st.textContent=err?`${d.n}: non salvata (${err}).`:`${d.n}: salvata sul controller, ${N} scene con cambio ogni ${dur} s. Gira da sola anche ad app chiusa.`;
-    if(err)toast('Coreografia non salvata: guarda il registro',1);else toast('Coreografia salvata sulla striscia')})}
-
-/* Prova 6: la coreografia come ciclo di scene-disegno (tipo 4), dal log dell'app originale (13 dic):
-   [lunghezza] i i durata(2 byte) 04 + tratti da 7 byte (n LED a 2 byte, R G B, modo, velocità), come in DOOT. */
-let lastDs=null;
-$('bTestDraw').onclick=()=>{const d=(cur&&cur.anim)?cur:(lastDs&&lastDs.anim?lastDs:DS.find(x=>x.n==='Onde'));if(!lab())return;
-  const N=num('tPlN',2,255),u=+$('tPlUnit').value||1,sec=Math.max(0,+$('tPlDur').value||0),dur=Math.min(65535,Math.round(sec*u));
-  q(async()=>{const o=optsFor(d),err=await saveCycle(d,o,N,dur,'PROVA 6');if(err){toast('Ciclo non salvato: guarda il registro',1);return}
-    mode='fx';preview('fx');
-    toast(`Ciclo di ${N} disegni avviato: guarda se "${d.n}" scorre da sola`)})};
-
-/* ---------- Navigazione ---------- */
-let view=store.get('tab','color'),sub=store.get('sub','ch');
-function go(v){view=v;store.set('tab',v);document.querySelectorAll('.tabs button').forEach(b=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
-  document.querySelectorAll('main>.view').forEach(s=>s.hidden=s.id!=='v-'+v);if(v==='color')W1.draw();if(v==='show')showSub();scrollTo({top:0})}
-function showSub(){$('sub-ch').hidden=sub!=='ch';$('sub-map').hidden=sub!=='map';markSub();if(sub==='ch')kickPrev();else drawMap()}
-const markSub=seg($('showSeg'),{get value(){return sub},set value(v){sub=v;store.set('sub',v)}},showSub);
+/* ---------- Navigazione Principale (4 Tab) ---------- */
+let view=store.get('tab','lights');
+if(!['lights','paint','scan','more'].includes(view))view='lights';
+function go(v){
+  view=v;store.set('tab',v);
+  document.querySelectorAll('.tabs button').forEach(b=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  document.querySelectorAll('main>.view').forEach(s=>s.hidden=s.id!=='v-'+v);
+  if(v==='lights'){if(lightTab==='solid')W1.draw();kickPrev()}
+  if(v==='paint')drawPaintMap();
+  if(v==='scan'){updateCompassUI();kickScanLoop()}
+  scrollTo({top:0});
+}
 document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button');if(b){buzz();go(b.dataset.v)}};
+$('mapPill').onclick=()=>{buzz();go('scan')};
 
-/* ---------- Altro: installazione, numero di LED, registro ---------- */
+/* ---------- Altro: Tema, Installazione, LED, Log ---------- */
+seg($('themeSeg'),{get value(){return themePref},set value(v){applyTheme(v)}},()=>{});
+applyTheme(themePref);
 let deferred=null;
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
 function installNote(){const n=$('installNote');
-  n.textContent=standalone?'Stai usando l\'app installata.':deferred?'Puoi installarla: comparirà nella schermata Home e si aprirà a tutto schermo, senza barra del browser.':
-    inFrame?'Dentro questa anteprima l\'app non si può installare: aprila dal suo indirizzo https in Chrome.':
-    location.protocol==='file:'?'Aperta come file: per installarla serve un indirizzo https (vedi le istruzioni che ti ho dato).':
-    'Se il pulsante non compare, apri il menu ⋮ di Chrome e scegli «Installa app» o «Aggiungi a schermata Home».'}
+  n.textContent=standalone?'Stai usando l\'app installata.':deferred?'Puoi installarla nella schermata Home a tutto schermo.':
+    inFrame?'Apri la pagina direttamente in Chrome per installarla.':
+    location.protocol==='file:'?'Per installarla serve un indirizzo https.':
+    'Dal menu ⋮ di Chrome scegli «Installa app» o «Aggiungi a schermata Home».'}
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('bInstall').hidden=false;installNote()});
-addEventListener('appinstalled',()=>{deferred=null;$('bInstall').hidden=true;toast('App installata nella schermata Home')});
+addEventListener('appinstalled',()=>{deferred=null;$('bInstall').hidden=true;toast('App installata')});
 $('bInstall').onclick=async()=>{if(!deferred)return;deferred.prompt();const r=await deferred.userChoice;deferred=null;$('bInstall').hidden=true;installNote();if(r.outcome==='accepted')toast('Installazione avviata')};
 if('serviceWorker' in navigator&&!inFrame&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
-$('cnt').addEventListener('change',()=>{remember();build();info();drawMap();kickPrev()});
+$('cnt').addEventListener('change',()=>{remember();build();updateCompassUI();drawScanCanvas();kickPrev()});
 $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText([...logEl.children].map(d=>d.textContent).reverse().join('\n'));toast('Registro copiato')}catch{toast('Copia non consentita qui',1)}};
 
 const dirName=a=>({0:'→ destra',90:'↑ su',180:'← sinistra',270:'↓ giù'}[a]||a+'°');
-function labels(){$('vBri').textContent=$('bri').value+' %';$('vSpd').textContent=$('spd').value;$('vFxBri').textContent=$('fxbri').value+' %';$('vFxSpd').textContent=$('fxspd').value;
+function labels(){$('vSpd').textContent=$('spd').value;$('vFxSpd').textContent=$('fxspd').value;
   $('vPl').textContent=$('pl').value+' %';$('vPs').textContent=$('ps').value;$('vSlot').textContent=$('slot').value+' ms';$('vThr').textContent=$('thr').value;
-  $('vAng').textContent=dirName(+$('ang').value);$('vBands').textContent=$('bands').value;$('vPer').textContent=$('per').value+' s';$('vCbri').textContent=$('cbri').value+' %';$('vStep').textContent=$('step').value+' s'}
-addEventListener('resize',()=>{if(view==='color')W1.draw();if(view==='show'){drawMap();kickPrev()}});
+  $('vAng').textContent=dirName(+$('ang').value);$('vBands').textContent=$('bands').value;$('vPer').textContent=$('per').value+' s';$('vStep').textContent=$('step').value+' s'}
+addEventListener('resize',()=>{if(view==='lights'){if(lightTab==='solid')W1.draw();kickPrev()}if(view==='paint')drawPaintMap();if(view==='scan')drawScanCanvas()});
 
 /* ---------- Avvio ---------- */
-$('which').hidden=$('style').value==='0';markStyle();
-labels();build();syncChips();showNow();W1.set(rgb($('c1').value));setPower(power);installNote();info();setImg();go(view);
+syncBarHeight();
+const isSolid=$('style').value==='0';$('which').hidden=isSolid;$('styleSpeedWrap').hidden=isSolid;$('dirSeg').hidden=isSolid;
+markStyle();labels();build();syncChips();showNow();W1.set(rgb($('c1').value));
+setPower(power);installNote();loadSideImages();updateCompassUI();setLightTab(lightTab);markFx();markDs();go(view);
 log('Pronta. I comandi inviati compaiono qui, in chiaro e cifrati.');
 }
 </script>
