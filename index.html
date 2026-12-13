@@ -299,6 +299,10 @@ input[type=number]{min-height:48px;width:110px;border:1.5px solid var(--line);bo
     <div class="kv" style="align-items:center"><label for="tSc2">Scena 2 (12 byte)</label><input type="text" id="tSc2" value="01 08 01 32 50 02 ee 00 00 ff ff ff" spellcheck="false"></div>
     <div class="kv" style="align-items:center"><label for="tSc3">Scena 3 (12 byte)</label><input type="text" id="tSc3" value="" spellcheck="false"></div>
     <button class="btn" id="bTestPlay">Prova 5: ciclo di scene sul controller</button>
+    <p class="hint"><b>Prova 6.</b> Salva sul controller la coreografia in movimento come ciclo di disegni, come fa l'app originale con i disegni preferiti (scene di tipo 4): divide un giro della coreografia in tanti fotogrammi quante sono le scene e poi il controller li fa girare da solo, anche col telefono spento. Usa la coreografia avviata per ultima nella scheda Show (altrimenti "Onde") con i suoi colori, bande, durata del ciclo e luminosità. Comincia con 6 scene da 1 secondo e "Onde" a 6 bande; poi aumenta le scene e prova coreografie con più colori, come l'arcobaleno, per trovare i limiti. Il registro dice quanti tratti ha ogni scena e cosa risponde il controller.</p>
+    <div class="kv" style="align-items:center"><label for="tPlN">Numero di scene (2–255)</label><input type="number" id="tPlN" min="2" max="255" value="6"></div>
+    <div class="kv" style="align-items:center"><label for="tPlDur">Durata di ogni scena (secondi)</label><input type="number" id="tPlDur" min="1" max="65535" value="1"></div>
+    <button class="btn" id="bTestDraw">Prova 6: coreografia come ciclo di disegni</button>
   </div>
   <div class="card">
     <div class="row" style="justify-content:space-between"><h3>Registro pacchetti</h3><button class="btn" id="bCopy" style="flex:0 0 auto">Copia</button></div>
@@ -735,7 +739,7 @@ function markDs(){document.querySelectorAll('#dsS button,#dsA button').forEach(b
 function frame(d,t,o){return geom().pts.map(p=>{const v=d.f(p,t,o);return v.c?v:{c:v,m:2}})}
 const kOf=(v,o)=>(v.c[0]|v.c[1]|v.c[2])?v.c.join(',')+','+v.m+','+o.bri:BLACK;
 function stopAnim(){const was=!!anim;anim=null;if(was)$('chStat').textContent='Coreografia fermata.';if(was||cur){cur=null;markDs();kickPrev()}if(!mapping)keepAwake(false);quietAcks=mapping}
-function startDesign(d){buzz();cur=d;mode='paint';fxId=null;markFx();sent=[];drawing=false;anim={d,t0:performance.now()};markDs();kickPrev();if(!power)setPower(true);if(d.anim)keepAwake(true);if(!looping)loop()}
+function startDesign(d){buzz();cur=d;lastDs=d;mode='paint';fxId=null;markFx();sent=[];drawing=false;anim={d,t0:performance.now()};markDs();kickPrev();if(!power)setPower(true);if(d.anim)keepAwake(true);if(!looping)loop()}
 async function doodOne(i,v,o){const ack=waitAck(t=>t.startsWith('DOODOK'),90);await send(P.dood(i,v.m,v.m===2?100:60,v.c,o.bri),'',true);
   if(!await ack&&acks)return;/* senza conferma il LED resta da inviare: verrà ritentato */sent[i]=kOf(v,o);cells[i]=v.c;paintCell(i);stats.leds++}
 function toRuns(tg,o){const runs=[];for(const v of tg){const lit=v.c[0]|v.c[1]|v.c[2],c=v.c.map(x=>Math.round(x*o.bri/100)),m=lit?v.m:2,k=c.join(',')+','+m,L=runs[runs.length-1];
@@ -841,7 +845,7 @@ $('bTestPlay').onclick=()=>{if(!lab())return;const dur=num('tScDur',1,65535);
     const b=t.split(/[\s,]+/).map(x=>parseInt(x,16));if(b.length!==12||b.some(x=>!(x>=0&&x<256))){toast(id.replace('tSc','Scena ')+': servono 12 byte esadecimali',1);return}sc.push(b)}
   if(!sc.length){toast('Scrivi almeno una scena',1);return}
   q(async()=>{log(`PROVA 5: ciclo di ${sc.length} scene, ${dur} s ciascuna`);
-    const a=waitAck(t=>/^(SPLAYOK|ERROR)/.test(t),1200);await send(named('SPLAY',[sc.length,2]),'SPLAY '+sc.length+' 2');
+    const a=waitAck(t=>/^(SPLAYOK|ERROR)/.test(t),1200);await send(named('SPLAY',[sc.length,sc.length]),'SPLAY '+sc.length+' '+sc.length);
     let r=await a;if(!r||r.startsWith('ERROR')){log('PROVA 5: SPLAY '+(r?'rifiutato: '+r:'senza risposta'),'err');toast('Il controller non ha accettato SPLAY',1);return}
     for(const [i,b] of sc.entries()){const f=new Uint8Array([16,i,i,dur>>8,dur&255,...b]);
       const w=waitAck(t=>/^(SPLAREOK|ERROR)/.test(t),1200);await wr(cCol,f);log('→ scena '+(i+1)+' (in chiaro su 960a)  '+hex(f));
@@ -850,6 +854,28 @@ $('bTestPlay').onclick=()=>{if(!lab())return;const dur=num('tScDur',1,65535);
     r=await c;if(!r||r.startsWith('ERROR')){log('PROVA 5: SPLACP '+(r?'rifiutato: '+r:'senza risposta'),'err');toast('Il controller non ha chiuso il ciclo',1);return}
     await send(named('STARTCY',[1]),'STARTCY 1');drawing=false;sent=[];mode='fx';preview('fx');
     toast('Ciclo avviato: guarda se le scene si alternano da sole')})};
+
+/* Prova 6: la coreografia come ciclo di scene-disegno (tipo 4), dal log dell'app originale (13 dic):
+   [lunghezza] i i durata(2 byte) 04 + tratti da 7 byte (n LED a 2 byte, R G B, modo, velocità), come in DOOT. */
+let lastDs=null;
+$('bTestDraw').onclick=()=>{const d=(cur&&cur.anim)?cur:(lastDs&&lastDs.anim?lastDs:DS.find(x=>x.n==='Onde'));if(!lab())return;
+  const N=num('tPlN',2,255),dur=num('tPlDur',1,65535);
+  q(async()=>{const o=opts(),sc=[];
+    for(let i=0;i<N;i++){const tg=frame(d,i*o.per/N,o),runs=toRuns(tg,o),b=[];for(const r of runs)b.push(r.n>>8,r.n&255,...r.b);
+      sc.push(new Uint8Array([5+b.length,i,i,dur>>8,dur&255,4,...b]))}
+    const tr=sc.map(f=>(f.length-6)/7);
+    log(`PROVA 6: "${d.n}" in ${N} scene da ${dur} s (un giro di ${o.per} s), tratti per scena da ${Math.min(...tr)} a ${Math.max(...tr)}, pacchetti fino a ${Math.max(...sc.map(f=>f.length))} byte`);
+    if(sc.some(f=>f.length>256)){log('PROVA 6: una scena supera 255 byte: il controller non può riceverla in un pacchetto solo. Usa meno bande o un\'altra coreografia.','err');toast('Scene troppo dettagliate',1);return}
+    const a=waitAck(t=>/^(SPLAYOK|ERROR)/.test(t),1200);await send(named('SPLAY',[N,N]),'SPLAY '+N+' '+N);
+    let r=await a;if(!r||r.startsWith('ERROR')){log('PROVA 6: SPLAY '+(r?'rifiutato: '+r:'senza risposta'),'err');toast('Il controller non ha accettato SPLAY',1);return}
+    for(const [i,f] of sc.entries()){const w=waitAck(t=>/^(SPLAREOK|ERROR)/.test(t),1500);
+      try{await wr(cCol,f)}catch(e){log(`PROVA 6: scena ${i+1} (${f.length} byte, ${tr[i]} tratti) non scritta: ${e&&e.message||e}`,'err');toast('Scena '+(i+1)+' troppo grande per il Bluetooth',1);return}
+      log(`→ scena ${i+1}: ${tr[i]} tratti, ${f.length} byte  `+hex(f.slice(0,20))+(f.length>20?' …':''));
+      r=await w;if(!r||r.startsWith('ERROR')){log(`PROVA 6: scena ${i+1} (${tr[i]} tratti) `+(r?'rifiutata: '+r:'senza risposta'),'err');toast('Scena '+(i+1)+' non accettata',1);return}}
+    const c=waitAck(t=>/^(SPLACPOK|ERROR)/.test(t),1500);await send(named('SPLACP'),'SPLACP');
+    r=await c;if(!r||r.startsWith('ERROR')){log('PROVA 6: SPLACP '+(r?'rifiutato: '+r:'senza risposta'),'err');toast('Il controller non ha chiuso il ciclo',1);return}
+    await send(named('STARTCY',[1]),'STARTCY 1');drawing=false;sent=[];mode='fx';preview('fx');
+    toast(`Ciclo di ${N} disegni avviato: guarda se "${d.n}" scorre da sola`)})};
 
 /* ---------- Navigazione ---------- */
 let view=store.get('tab','color'),sub=store.get('sub','ch');
