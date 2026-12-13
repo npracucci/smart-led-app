@@ -211,6 +211,8 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,Menlo,monospace;b
     <div class="card">
       <div class="grid2"><button class="cchip" data-for="ca" data-t="Colore A"><i></i><span>Colore A</span></button><button class="cchip" data-for="cb" data-t="Colore B"><i></i><span>Colore B</span></button></div>
       <div class="field"><div class="lab"><span>Direzione</span><span class="val" id="vAng">↑ su</span></div><input type="range" id="ang" min="0" max="345" step="15" value="90" aria-label="Direzione"></div>
+      <div class="field"><div class="lab"><span>Movimento</span></div>
+        <div class="seg" id="aroundSeg"><button data-v="0" aria-pressed="true">Nella direzione scelta</button><button data-v="1" aria-pressed="false">Attorno all'albero</button></div></div>
       <div class="field"><div class="lab"><span>Bande</span><span class="val" id="vBands">6</span></div><input type="range" id="bands" min="2" max="16" value="6" aria-label="Numero di bande"></div>
       <div class="field"><div class="lab"><span>Durata del ciclo</span><span class="val" id="vPer">6 s</span></div><input type="range" id="per" min="1" max="30" value="6" aria-label="Durata del ciclo"></div>
       <div class="field"><div class="lab"><span>Luminosità</span><span class="val" id="vCbri">60 %</span></div><input type="range" id="cbri" min="5" max="100" value="60" aria-label="Luminosità della coreografia"></div>
@@ -229,11 +231,11 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,Menlo,monospace;b
       <div class="field"><div class="lab"><span>Immagine</span><span class="val">tocca le caselle per disegnare</span></div>
         <div class="pxsets" id="pxSets"></div><div class="pxgrid" id="pxGrid" aria-label="Griglia dell'immagine, 8 per 8"></div></div>
       <div class="field"><div class="lab"><span>Scorrimento</span></div>
-        <div class="seg" id="scrollSeg"><button data-v="h" aria-pressed="true">Orizzontale</button><button data-v="v" aria-pressed="false">Verticale</button></div></div>
+        <div class="seg" id="scrollSeg"><button data-v="h" aria-pressed="true">Orizzontale</button><button data-v="v" aria-pressed="false">Verticale</button><button data-v="a" aria-pressed="false">Attorno</button></div></div>
       <div class="field"><div class="lab"><span>Sfondo</span></div>
         <div class="seg" id="bgSeg"><button data-v="1" aria-pressed="true">Spento</button><button data-v="0" aria-pressed="false">Colore B</button></div></div>
     </div>
-    <input type="hidden" id="scroll" value="h"><input type="hidden" id="bgoff" value="1"><input type="hidden" id="pix" value="">
+    <input type="hidden" id="scroll" value="h"><input type="hidden" id="around" value="0"><input type="hidden" id="bgoff" value="1"><input type="hidden" id="pix" value="">
     <input type="hidden" id="ca" value="#ff0000"><input type="hidden" id="cb" value="#00ff40"><input type="hidden" id="fast" value="0"><input type="hidden" id="where" value="ctl">
   </div>
 
@@ -272,6 +274,17 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,Menlo,monospace;b
       <button class="btn" id="bImport">Importa mappa</button>
     </div>
     <textarea id="mapTxt" hidden placeholder="Incolla qui una mappa copiata in precedenza, poi tocca Importa mappa"></textarea>
+  </div>
+  <div class="card">
+    <h3>Mappa 3D attorno all'albero</h3>
+    <p class="hint">La mappa qui sopra è la vista da davanti. Da sola basta a stimare dove gira ogni luce attorno al tronco: i LED visti stanno davanti, quelli nascosti dietro. Per una posizione più precisa mappa anche gli altri lati, con il telefono alla stessa distanza e alla stessa altezza: <b>Destra</b> = un quarto di giro attorno all'albero verso la tua destra, <b>Dietro</b> = mezzo giro, <b>Sinistra</b> = un quarto di giro verso la tua sinistra. Ogni lato richiede circa un minuto, come la mappa da davanti.</p>
+    <div class="row">
+      <button class="btn" id="bSideR">Destra</button>
+      <button class="btn" id="bSideB">Dietro</button>
+      <button class="btn" id="bSideL">Sinistra</button>
+    </div>
+    <p class="hint" id="info3d"></p>
+    <button class="btn" id="bSideClear">Cancella i lati</button>
   </div>
 </section>
 
@@ -501,7 +514,7 @@ function setPower(on){power=on;store.set('power',on);$('bPower').setAttribute('a
 $('bPower').onclick=()=>{buzz(15);const on=!power;if(!on)stopAnim();q(()=>send(P.turn(on),'TURN '+(on?'on':'off')));setPower(on);toast(on?'Striscia accesa':'Striscia spenta')};
 
 /* ---------- Controlli riutilizzabili ---------- */
-const IDS=['c1','c2','bri','style','spd','dir','fxbri','fxspd','fxdir','pc','pl','pm','ps','tool','cnt','slot','thr','ca','cb','ang','bands','per','cbri','fast','where','step','txt','scroll','bgoff','pix'];
+const IDS=['c1','c2','bri','style','spd','dir','fxbri','fxspd','fxdir','pc','pl','pm','ps','tool','cnt','slot','thr','ca','cb','ang','bands','per','cbri','fast','where','step','txt','scroll','bgoff','pix','around'];
 for(const id of IDS){const v=store.get(id,null);if(v!==null&&$(id))$(id).value=v}
 const remember=()=>{for(const id of IDS)store.set(id,$(id).value)};
 const set=(id,v)=>{$(id).value=v;$(id).dispatchEvent(new Event('input'))};
@@ -629,7 +642,7 @@ function camMsg(t,err){const e=$('camMsg');e.textContent=t;e.style.color=err?'va
 function prog(v){$('mapProg').value=v}
 function setImg(){mapImg=null;if(map&&map.img){const im=new Image();im.onload=()=>{mapImg=im;drawMap()};im.src=map.img}}
 function mapOk(){return !!(map&&map.pts&&map.pts.length===cells.length)}
-function info(){const el=$('mapInfo');if(!map){el.textContent='Nessuna mappa: i disegni useranno l\'ordine dei LED lungo la striscia.';return}
+function info(){info3d();const el=$('mapInfo');if(!map){el.textContent='Nessuna mappa: i disegni useranno l\'ordine dei LED lungo la striscia.';return}
   const c=f=>map.pts.filter(p=>p[2]===f).length;
   el.textContent=`Mappa di ${map.pts.length} LED: ${c('f')} trovati, ${c('i')} stimati, ${c('m')} corretti a mano.`+(mapOk()?(sel>=0?` Selezionato: LED ${sel}.`:''):' Il numero di LED impostato è diverso: la mappa non viene usata.')}
 function grab(src){const w=320,h=Math.max(1,Math.round(320*src.videoHeight/src.videoWidth));work.width=w;work.height=h;wctx.drawImage(src,0,0,w,h);
@@ -652,7 +665,7 @@ async function exposure(lock){try{const t=stream.getVideoTracks()[0],c=t.getCapa
 const ledOn=i=>send(P.dood(i,2,100,WHITE,100),'',true),ledOff=i=>send(P.dood(i,2,100,K,100),'',true);
 async function prepare(){stopAnim();mapping=true;quietAcks=true;abortMap=false;drawing=false;keepAwake(true);await enterDraw();await send(P.fill(cells.length,2,100,K,100),'',true);await sleep(500)}
 function done(){mapping=false;quietAcks=false;prog(0);if(!anim)keepAwake(false)}
-async function liveMap(){if(!cCmd){camMsg('Prima connetti la striscia.',1);return}if(!await camOn())return;
+async function liveMap(side){if(!cCmd){camMsg('Prima connetti la striscia.',1);return}if(!await camOn())return;
   q(async()=>{const n=cells.length,slot=+$('slot').value;try{await prepare();camMsg('Misuro la stanza al buio…');await sleep(300);await exposure(true);
     const fr=[];for(let k=0;k<3;k++){fr.push(grab(cam));await sleep(80)}
     const ref=avg(fr),img=snap(cam),aspect=cam.videoWidth/cam.videoHeight,tmp={pts:[],aspect};
@@ -661,7 +674,7 @@ async function liveMap(){if(!cCmd){camMsg('Prima connetti la striscia.',1);retur
       prog((i+1)/n);camMsg(`LED ${i+1} di ${n}…`);if(i%3===0)drawMap(tmp)}
     await ledOff(n-1);await exposure(false);
     if(abortMap){camMsg('Mappatura interrotta.');setImg();drawMap();return}
-    finish(tmp.pts,aspect,img)}finally{done()}})}
+    if(side)saveSide(side,tmp.pts,aspect);else finish(tmp.pts,aspect,img)}finally{done()}})}
 async function videoSeq(){if(!cCmd){camMsg('Prima connetti la striscia.',1);return}
   for(let k=3;k>0;k--){camMsg(`Avvia la registrazione ora… parto tra ${k}`);buzz(30);await sleep(1000)}
   q(async()=>{const n=cells.length,slot=+$('slot').value;try{await prepare();camMsg('Lampo di sincronizzazione…');
@@ -693,7 +706,7 @@ function finish(pts,aspect,img){const n=pts.length,dist=(a,b)=>Math.hypot((a[0]-
   if(med>0)for(let i=1;i<n-1;i++){const a=pts[i-1],p=pts[i],b=pts[i+1];if(a&&p&&b&&dist(a,p)>5*med&&dist(p,b)>5*med&&dist(a,b)<3*med)pts[i]=null}
   const found=pts.filter(Boolean).length;
   if(found<2){camMsg('Ho trovato meno di 2 LED: abbassa le luci, inquadra meglio o riduci la soglia e riprova.',1);setImg();drawMap();return}
-  map={pts:interp(pts),aspect,img};sel=-1;saveMap();setImg();buzz(60);
+  map={pts:interp(pts),aspect,img,sides:map&&map.sides};sel=-1;saveMap();setImg();buzz(60);
   camMsg(`Mappa pronta: ${found} LED trovati su ${n}.`+(found<n?' Gli altri sono stimati dai vicini: trascinali se serve.':''));toast('Mappa pronta')}
 function saveMap(){try{localStorage.setItem('ledctl.map',JSON.stringify(map))}catch{try{localStorage.setItem('ledctl.map',JSON.stringify({...map,img:null}))}catch{}}G=null;info();drawMap();kickPrev()}
 function fit(cv,aspect){const W3=cv.clientWidth||320,H=Math.round(Math.min(W3/aspect,window.innerHeight*.55)),r=dpr();cv.width=W3*r;cv.height=H*r;cv.style.height=H+'px';const c=cv.getContext('2d');c.setTransform(r,0,0,r,0,0);return{c,W:W3,H}}
@@ -716,6 +729,8 @@ function drawMap(tmp){if(!mc.clientWidth)return;const m=tmp||map,asp=m?m.aspect:
   for(const ev of ['pointerup','pointercancel'])mc.addEventListener(ev,()=>{if(drag&&moved)saveMap();drag=false})}
 $('bCam').onclick=camOn;
 $('bLive').onclick=()=>{buzz();liveMap()};
+$('bSideR').onclick=()=>{buzz();liveMap('r')};$('bSideB').onclick=()=>{buzz();liveMap('b')};$('bSideL').onclick=()=>{buzz();liveMap('l')};
+$('bSideClear').onclick=()=>{if(!map||!map.sides){toast('Non ci sono lati da cancellare');return}buzz();delete map.sides;saveMap();toast('Lati cancellati: torno alla stima da davanti')};
 $('bStopMap').onclick=()=>{abortMap=true};
 $('bSeq').onclick=videoSeq;
 $('vid').onchange=e=>{const f=e.target.files[0];if(f)analyzeVideo(f);e.target.value=''};
@@ -737,6 +752,43 @@ const mixc=(a,b,f)=>a.map((v,k)=>Math.round(v+(b[k]-v)*f));
 const fr=x=>x-Math.floor(x);
 const qz=(x,n)=>Math.min(n-1,Math.floor(x*n))/(n-1);
 const hash=i=>fr(Math.sin(i*127.1+311.7)*43758.5453);
+/* ---------- Posizione 3D attorno al tronco ----------
+   Vista da davanti (map.pts) e, se ci sono, viste da destra, dietro e sinistra (map.sides). Coordinate: X verso destra,
+   Z verso chi guarda da davanti, h altezza 0..1. Proiezione ortogonale: davanti x=X, destra x=-Z, dietro x=-X, sinistra x=Z.
+   I LED mai visti seguono il filo: angolo interpolato tra i vicini, passando da dietro se la mappa è solo da davanti. */
+const SIDES={r:'destra',b:'dietro',l:'sinistra'};
+function saveSide(k,pts,aspect){const n=pts.length,found=pts.filter(Boolean).length;
+  if(!map||!map.pts||map.pts.length!==n){camMsg('Prima fai la mappa da davanti, con lo stesso numero di LED.',1);return}
+  if(found<2){camMsg('Da '+SIDES[k]+' ho trovato meno di 2 LED: abbassa le luci, inquadra meglio o riduci la soglia e riprova.',1);return}
+  map.sides=map.sides||{};map.sides[k]={pts:pts.map(p=>p?[+p[0].toFixed(4),+p[1].toFixed(4)]:null),aspect};saveMap();setImg();
+  camMsg(`Lato ${SIDES[k]}: ${found} LED trovati su ${n}.`);toast('Lato '+SIDES[k]+' salvato');buzz(60)}
+function tree3d(){if(!mapOk())return null;const n=map.pts.length,views=[{k:'f',pts:map.pts.map(p=>p[2]==='i'?null:p),aspect:map.aspect}];
+  for(const k of ['r','b','l']){const v=map.sides&&map.sides[k];if(v&&v.pts&&v.pts.length===n)views.push({k,pts:v.pts,aspect:v.aspect||1})}
+  const obs=[...Array(n)].map(()=>({X:[],Z:[],h:[],seen:{}}));
+  for(const v of views){const P=v.pts.map(p=>p&&[p[0]*v.aspect,p[1]]),S=P.filter(Boolean);if(S.length<2)continue;
+    const ys=S.map(p=>p[1]),xs=S.map(p=>p[0]),y0=Math.min(...ys),y1=Math.max(...ys),H=(y1-y0)||1,cx=(Math.min(...xs)+Math.max(...xs))/2;
+    P.forEach((p,i)=>{if(!p)return;const x=(p[0]-cx)/H,o=obs[i];o.h.push((y1-p[1])/H);o.seen[v.k]=1;
+      if(v.k==='f')o.X.push(x);else if(v.k==='b')o.X.push(-x);else if(v.k==='r')o.Z.push(-x);else o.Z.push(x)})}
+  const mean=a=>a.reduce((s,x)=>s+x,0)/a.length,B=10,env=Array(B).fill(0);
+  obs.forEach(o=>{if(!o.h.length)return;const h=mean(o.h),b=Math.max(0,Math.min(B-1,Math.floor(h*B)));for(const c of [...o.X,...o.Z])env[b]=Math.max(env[b],Math.abs(c))});
+  for(let b=0;b<B;b++)if(!env[b]){let a=b-1,c=b+1;while(a>=0&&!env[a])a--;while(c<B&&!env[c])c++;env[b]=a>=0&&c<B?(env[a]+env[c])/2:a>=0?env[a]:c<B?env[c]:.3}
+  const R=h=>{const f=Math.max(0,Math.min(B-1,h*B-.5)),b=Math.floor(f),w=f-b;return Math.max(.02,env[b]*(1-w)+env[Math.min(B-1,b+1)]*w)};
+  const out=obs.map(o=>{if(!o.h.length)return null;const h=mean(o.h);let X=o.X.length?mean(o.X):null,Z=o.Z.length?mean(o.Z):null;const r=R(h);
+    if(X===null&&Z===null)return null;
+    if(Z===null){X=Math.max(-r,Math.min(r,X));Z=Math.sqrt(Math.max(0,r*r-X*X))*(o.seen.f&&!o.seen.b?1:o.seen.b&&!o.seen.f?-1:0)}
+    else if(X===null){Z=Math.max(-r,Math.min(r,Z));X=Math.sqrt(Math.max(0,r*r-Z*Z))*(o.seen.r&&!o.seen.l?1:o.seen.l&&!o.seen.r?-1:0)}
+    return{h,a:Math.atan2(X,Z),r:Math.hypot(X,Z)}});
+  const known=[];out.forEach((p,i)=>{if(p)known.push(i)});if(!known.length)return null;const only=views.length===1,TAU=2*Math.PI;
+  for(let j=0;j<=known.length;j++){const a=j?known[j-1]:-1,b=j<known.length?known[j]:-1,lo=a<0?0:a+1,hi=b<0?n-1:b-1;if(lo>hi)continue;
+    if(a<0||b<0){const k=a<0?b:a;for(let i=lo;i<=hi;i++)out[i]={...out[k]};continue}
+    const A=out[a],Bp=out[b],up=((Bp.a-A.a)%TAU+TAU)%TAU,dn=up-TAU;let d=Math.abs(up)<=Math.abs(dn)?up:dn;
+    if(only&&hi-lo+1>2){const back=x=>Math.cos(A.a+x/2)<0;d=back(up)&&!back(dn)?up:back(dn)&&!back(up)?dn:d}
+    for(let i=lo;i<=hi;i++){const f=(i-a)/(b-a),h=A.h+(Bp.h-A.h)*f;out[i]={h,a:A.a+d*f,r:R(h)}}}
+  const rm=Math.max(...out.map(p=>p.r))||1;
+  return{mode:only?'stima':views.length+' lati',pts:out.map(p=>({th:((p.a/TAU)%1+1)%1,h:Math.max(0,Math.min(1,p.h)),rad:p.r/rm,X:Math.sin(p.a)*p.r/rm,Z:Math.cos(p.a)*p.r/rm}))}}
+function info3d(){const el=$('info3d');if(!el)return;if(!mapOk()){el.textContent='Serve prima la mappa da davanti.';return}
+  const sd=Object.keys(SIDES).filter(k=>map.sides&&map.sides[k]&&map.sides[k].pts.length===map.pts.length);
+  el.textContent=sd.length?`Posizione 3D calcolata da davanti + ${sd.map(k=>SIDES[k]).join(', ')}.`:'Posizione 3D stimata dalla sola vista da davanti. Aggiungi i lati per renderla più precisa.'}
 function geom(){if(G)return G;const n=cells.length,ok=mapOk(),raw=ok?map.pts.map(p=>[p[0]*map.aspect,-p[1]]):cells.map((_,i)=>[i,0]);
   const xs=raw.map(p=>p[0]),ys=raw.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),sp=Math.max(x1-x0,y1-y0)||1,cx=(x0+x1)/2,cy=(y0+y1)/2;
   const pts=raw.map(([x,y],i)=>{x=(x-cx)/sp*2;y=(y-cy)/sp*2;return{x,y,i:n>1?i/(n-1):0,id:i,a:fr(Math.atan2(y,x)/(2*Math.PI))}});
@@ -744,10 +796,11 @@ function geom(){if(G)return G;const n=cells.length,ok=mapOk(),raw=ok?map.pts.map
   const X=pts.map(p=>p.x),Y=pts.map(p=>p.y),bb={x0:Math.min(...X),x1:Math.max(...X),y0:Math.min(...Y),y1:Math.max(...Y)};
   /* u da sinistra a destra, v dal basso verso l'alto (0..1); senza mappa v segue la striscia */
   pts.forEach(p=>{p.u=ok&&bb.x1>bb.x0?(p.x-bb.x0)/(bb.x1-bb.x0):.5;p.v=ok&&bb.y1>bb.y0?(p.y-bb.y0)/(bb.y1-bb.y0):p.i});
-  G={pts,ok,key:'',bb};return G}
-function opts(){const o={A:rgb($('ca').value),B:rgb($('cb').value),th:+$('ang').value,n:+$('bands').value,per:+$('per').value,bri:+$('cbri').value,step:+$('step').value||1,txt:$('txt').value,scroll:$('scroll').value,bgOff:$('bgoff').value==='1',pix:$('pix').value},g=geom(),k=o.th+'';
+  const t3=ok?tree3d():null;pts.forEach((p,i)=>{const q=t3&&t3.pts[i];if(q){p.th=q.th;p.h=q.h;p.rad=q.rad;p.X=q.X;p.Z=q.Z}else{p.th=fr(p.i*3);p.h=p.i;p.rad=1;p.X=Math.sin(p.th*2*Math.PI);p.Z=Math.cos(p.th*2*Math.PI)}});
+  G={pts,ok,key:'',bb,t3};return G}
+function opts(){const o={A:rgb($('ca').value),B:rgb($('cb').value),th:+$('ang').value,n:+$('bands').value,per:+$('per').value,bri:+$('cbri').value,around:$('around').value==='1',step:+$('step').value||1,txt:$('txt').value,scroll:$('scroll').value,bgOff:$('bgoff').value==='1',pix:$('pix').value},g=geom(),k=o.th+(o.around?'a':'');
   if(g.key!==k){const c=Math.cos(o.th*Math.PI/180),s=Math.sin(o.th*Math.PI/180),d=g.pts.map(p=>g.ok?p.x*c+p.y*s:(o.th>90&&o.th<=270?1-p.i:p.i)),lo=Math.min(...d),hi=Math.max(...d);
-    g.pts.forEach((p,i)=>p.s=hi>lo?(d[i]-lo)/(hi-lo):0);g.key=k}
+    g.pts.forEach((p,i)=>p.s=o.around?p.th:hi>lo?(d[i]-lo)/(hi-lo):0);g.key=k}
   return o}
 /* ---------- Testo e immagini pixelate ---------- */
 /* carattere 5x7: 5 colonne, bit 0 = riga in alto */
@@ -777,7 +830,10 @@ function pixBitmap(s){s=(s&&s.length===64)?s:pixDefault;return{w:8,h:8,on:(x,y)=
 const scrollCache={key:'',v:null};
 function scrollCtx(kind,o){const g=geom(),key=kind+'|'+(kind==='t'?o.txt:o.pix)+'|'+o.scroll+'|'+g.pts.length+'|'+g.ok;if(scrollCache.key===key)return scrollCache.v;
   const vert=o.scroll==='v',bm=kind==='t'?textBitmap(o.txt,vert):pixBitmap(o.pix),{x0,x1,y0,y1}=g.bb,W=x1-x0,H=y1-y0;let v;
-  if(!vert){const cell=H>1e-6?H/bm.h:(W||1)/Math.max(8,bm.w),vis=Math.max(1,Math.ceil((W||cell)/cell)),off=H>1e-6?0:Math.floor(bm.h/2);
+  if(o.scroll==='a'){/* avvolto attorno all'albero: righe dall'altezza, colonne dall'angolo; giro intero = circonferenza in celle */
+    const rm=g.pts.reduce((s,p)=>s+p.rad,0)/g.pts.length,circ=Math.max(bm.w+2,Math.round(2*Math.PI*rm*(W/2||1)/((H||W||1)/bm.h)));
+    v={len:bm.w+circ,at:(p,k)=>{const row=Math.min(bm.h-1,Math.floor((1-p.h)*bm.h)),col=Math.floor(fr(p.th+.5/circ)*circ),x=((col+k)%(bm.w+circ))-circ;return x>=0&&x<bm.w&&bm.on(x,row)}}}
+  else if(!vert){const cell=H>1e-6?H/bm.h:(W||1)/Math.max(8,bm.w),vis=Math.max(1,Math.ceil((W||cell)/cell)),off=H>1e-6?0:Math.floor(bm.h/2);
     v={len:bm.w+vis,at:(p,k)=>{const row=H>1e-6?Math.min(bm.h-1,Math.floor((y1-p.y)/cell)):off,x=Math.floor((p.x-x0)/cell)+k-vis;return x>=0&&x<bm.w&&bm.on(x,row)}}}
   else{const span=H>1e-6?W:(W||1),cell=span>1e-6?span/bm.w:1,vis=Math.max(1,Math.ceil((H>1e-6?H:span)/cell));
     v={len:bm.h+vis,at:(p,k)=>{const col=Math.min(bm.w-1,Math.floor((p.x-x0)/cell)),y=Math.floor(H>1e-6?(y1-p.y)/cell:(p.x-x0)/cell)+k-vis;return y>=0&&y<bm.h&&bm.on(col,y)}}}
@@ -803,6 +859,9 @@ const DS=[
   {n:'Ghirlanda a spirale',anim:1,f:(p,t,o)=>fr(p.v*o.n/2+p.u*.8-t/o.per)<.35?o.A:o.B},
   {n:'Stella sulla punta',anim:1,f:(p,t,o)=>p.v>.86?(fr(t/o.per*2)<.5?o.A:WHITE):(hash(p.id*1.7+Math.floor(t/o.per*o.n))<.12?WHITE:o.B)},
   {n:'Luci di Natale',anim:1,f:(p,t,o)=>XMAS[(Math.floor(hash(p.id+.7)*5)+Math.floor(t/o.per*o.n))%5]},
+  {n:'Faro che gira',anim:1,f:(p,t,o)=>fr(p.th-t/o.per)<1/o.n?o.A:o.B},
+  {n:'Spirale attorno',anim:1,f:(p,t,o)=>fr(p.th+p.h*o.n/2-t/o.per)<.4?o.A:o.B},
+  {n:'Arcobaleno attorno',anim:1,f:(p,t,o)=>hsv(fr(p.th+p.h*.25-t/o.per))},
   {n:'Fuochi d\'artificio',anim:1,f:(p,t,o)=>{const q=t/o.per*2,k=Math.floor(q),ph=fr(q),cx=.2+.6*hash(k+.11),cy=.35+.5*hash(k+.53),d=Math.hypot(p.u-cx,p.v-cy);return Math.abs(d-ph*.55)<.07?hsv(hash(k+.29)):o.B}}
 ];
 DS.forEach((d,i)=>d.id=i);
@@ -874,14 +933,14 @@ function drawPrev(){raf=0;if(!pv.clientWidth)return;const d=cur||DS[6],g=geom(),
   let t=d.anim?(performance.now()-(anim&&anim.d===d?anim.t0:cycT0))/1000:0;if(d.anim&&!anim&&$('where').value==='ctl'){const N=cycN(o),k=Math.floor(t/(+$('step').value||1))%N;t=k*o.per/N}const tg=frame(d,t,o);
   c.globalCompositeOperation='lighter';
   g.pts.forEach((p,i)=>{const v=tg[i],X=ox+(p.x-x0)*k,Y=oy+(y1-p.y)*k,lit=v.c[0]|v.c[1]|v.c[2],col=lit?`rgb(${v.c})`:'#262a31';
-    if(lit){c.globalAlpha=.28;c.fillStyle=col;c.beginPath();c.arc(X,Y,8,0,7);c.fill()}c.globalAlpha=1;c.fillStyle=col;c.beginPath();c.arc(X,Y,3.2,0,7);c.fill()});
+    const bk=g.t3&&p.Z<0?.3:1;/* con la posizione 3D le luci dietro il tronco si vedono più tenui */if(lit){c.globalAlpha=.28*bk;c.fillStyle=col;c.beginPath();c.arc(X,Y,8,0,7);c.fill()}c.globalAlpha=bk;c.fillStyle=col;c.beginPath();c.arc(X,Y,3.2,0,7);c.fill()});c.globalAlpha=1;
   c.globalCompositeOperation='source-over';
   if(d.anim&&view==='show'&&sub==='ch')raf=requestAnimationFrame(drawPrev)}
 function kickPrev(){if(raf)cancelAnimationFrame(raf);raf=0;drawPrev()}
 document.querySelectorAll('#dsS,#dsA').forEach(el=>el.onclick=e=>{const b=e.target.closest('button');if(b)startDesign(DS[+b.dataset.d])});
 const chChanged=()=>{labels();remember();syncChips();kickPrev();if(anim&&!looping)loop();if(savedMode()){clearTimeout(cycTimer);cycTimer=setTimeout(uploadCycle,800)}};
 for(const id of ['ca','cb','ang','bands','per','cbri','step','txt'])$(id).addEventListener('input',chChanged);
-seg($('scrollSeg'),$('scroll'),chChanged);seg($('bgSeg'),$('bgoff'),chChanged);
+seg($('scrollSeg'),$('scroll'),chChanged);seg($('aroundSeg'),$('around'),chChanged);seg($('bgSeg'),$('bgoff'),chChanged);
 if($('pix').value.length!==64)$('pix').value=pixDefault;
 $('pxSets').innerHTML=Object.keys(PIXSETS).map(k=>`<button type="button" data-k="${k}">${k}</button>`).join('');
 $('pxGrid').innerHTML=[...Array(64)].map((_,i)=>`<button type="button" data-i="${i}" aria-label="Casella ${i%8+1}, riga ${Math.floor(i/8)+1}"></button>`).join('');
