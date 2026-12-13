@@ -272,6 +272,22 @@ input[type=number]{min-height:48px;width:110px;border:1.5px solid var(--line);bo
     <div class="kv" style="align-items:center"><label for="cnt">Numero di LED</label><input type="number" id="cnt" min="1" max="1000" value="202"></div>
     <div class="row"><button class="btn" id="bDisc">Disconnetti</button></div>
   </div>
+  <div class="card" id="labCard">
+    <h3>Prove sul controller</h3>
+    <p class="hint">Servono a capire se la striscia sa animare un disegno da sola, senza che l'app mandi pacchetti di continuo. Fai una prova alla volta con la striscia in vista e annota cosa succede: resta ferma, scorre, lampeggia, sfuma o si spegne. Le prove usano colori, bande, direzione e luminosità impostati in Show → Coreografie. Le risposte del controller compaiono nel registro qui sotto.</p>
+    <p class="hint"><b>Prova 1.</b> Carica il disegno "Onde" come immagine e poi manda <code>DTARTCY</code> con il valore scelto. Le coreografie usano sempre 1: prova 0, 2, 3, 4… e guarda se l'immagine si muove.</p>
+    <div class="kv" style="align-items:center"><label for="tCy">Valore di DTARTCY</label><input type="number" id="tCy" min="0" max="255" value="2"></div>
+    <button class="btn" id="bTestCy">Prova 1: immagine e DTARTCY</button>
+    <p class="hint"><b>Prova 2.</b> Avvia un effetto della scheda Effetti dandogli come tavolozza i colori di "Onde", uno per LED (al massimo 255), invece dei soliti 7. Se un effetto fa scorrere quei colori, l'onda gira da sola. Se vedi solo i 7 colori di sempre, il controller ha ignorato la tavolozza lunga.</p>
+    <div class="kv" style="align-items:center"><label for="tFx">Effetto (1–10)</label><input type="number" id="tFx" min="1" max="10" value="1"></div>
+    <div class="kv" style="align-items:center"><label for="tSpd">Velocità (0–100)</label><input type="number" id="tSpd" min="0" max="100" value="50"></div>
+    <div class="kv" style="align-items:center"><label for="tDir">Direzione (0 o 1)</label><input type="number" id="tDir" min="0" max="1" value="0"></div>
+    <button class="btn" id="bTestMult">Prova 2: effetto con i colori di Onde</button>
+    <p class="hint"><b>Prova 3.</b> Accende tutta la striscia con il colore A usando un "modo" del comando <code>DOOD</code>. Il 2 è il colore fisso; lo 0 è quello di "Scintillio". Prova anche 1, 3, 4, 5.</p>
+    <div class="kv" style="align-items:center"><label for="tMode">Modo</label><input type="number" id="tMode" min="0" max="255" value="1"></div>
+    <div class="kv" style="align-items:center"><label for="tMSpd">Velocità (0–100)</label><input type="number" id="tMSpd" min="0" max="100" value="60"></div>
+    <button class="btn" id="bTestMode">Prova 3: tutta la striscia in un modo</button>
+  </div>
   <div class="card">
     <div class="row" style="justify-content:space-between"><h3>Registro pacchetti</h3><button class="btn" id="bCopy" style="flex:0 0 auto">Copia</button></div>
     <p class="hint" id="self">Verifica della cifratura…</p>
@@ -508,14 +524,14 @@ $('spd').addEventListener('input',()=>{labels();remember();solid()});
 const FX=[1,2,3,4,5,6,7,8,9,0];
 $('fx').innerHTML=FX.map((id,i)=>{const p=k=>css(PALETTE[(i+k)%7]);return`<button type="button" class="fxc" data-id="${id}" aria-pressed="false" style="--g:linear-gradient(${i*36}deg,${p(0)},${p(2)},${p(4)})"><span>Effetto ${i+1}</span></button>`}).join('');
 function markFx(){$('fx').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(mode==='fx'&&+b.dataset.id===fxId)))}
-async function colourFrames(pct){
-  const data=[];for(const c of PALETTE)for(const v of c)data.push(Math.floor(v*pct/100));
+async function colourFrames(pct,pal=PALETTE){
+  const data=[];for(const c of pal)for(const v of c)data.push(Math.floor(v*pct/100));
   const chunk=big?96:18,frames=[];
   for(let i=0;i<data.length;i+=chunk){const part=data.slice(i,i+chunk),f=new Uint8Array(chunk+2);f[0]=part.length+1;f[1]=frames.length;f.set(part,2);frames.push(f)}
   for(const f of frames){
     if(!cCol){log('Colori effetto (non inviati)  '+hex(f),'rx');continue}
     const ack=waitAck(t=>/MULTREOK|MULTCPOK/.test(t)),done=waitAck(t=>t.startsWith('MULTCPOK'),1100);
-    try{await wr(cCol,f)}catch(e){if(big){big=false;log('Frame da 98 byte rifiutato, passo a frame da 20 byte');return colourFrames(pct)}throw e}
+    try{await wr(cCol,f)}catch(e){if(big){big=false;log('Frame da 98 byte rifiutato, passo a frame da 20 byte');return colourFrames(pct,pal)}throw e}
     log('→ colori effetto (in chiaro su 960a)  '+hex(f));
     await ack;if(await Promise.race([done,sleep(0).then(()=>null)]))break}}
 const sendFx=latest(async()=>{const pct=+$('fxbri').value,ack=waitAck(t=>t.startsWith('MULTOK'));
@@ -711,7 +727,7 @@ function startDesign(d){buzz();cur=d;mode='paint';fxId=null;markFx();sent=[];dra
 async function doodOne(i,v,o){const ack=waitAck(t=>t.startsWith('DOODOK'),90);await send(P.dood(i,v.m,v.m===2?100:60,v.c,o.bri),'',true);await ack;sent[i]=kOf(v,o);cells[i]=v.c;paintCell(i);stats.leds++}
 function toRuns(tg,o){const runs=[];for(const v of tg){const lit=v.c[0]|v.c[1]|v.c[2],c=v.c.map(x=>Math.round(x*o.bri/100)),m=lit?v.m:2,k=c.join(',')+','+m,L=runs[runs.length-1];
   if(L&&L.k===k&&L.n<65535)L.n++;else runs.push({k,n:1,b:[...c,m,m===2?100:60]})}return runs}
-async function bulk(tg,o,runs){if(!cCol)return false;const per=bigBulk?14:2,frames=[];
+async function bulk(tg,o,runs,cy=1){if(!cCol)return false;const per=bigBulk?14:2,frames=[];
   for(let s=0;s<runs.length;s+=per){const d=[];for(const r of runs.slice(s,s+per))d.push(r.n>>8,r.n&255,...r.b);const f=new Uint8Array(per*7+2);f[0]=d.length+1;f[1]=frames.length&255;f.set(d,2);frames.push(f)}
   const fail=()=>{if(++bulkFail>=2&&bulkState<1){bulkState=-1;log('Il controller non accetta l\'invio in blocco: uso un LED alla volta.')}return false};
   const ok=waitAck(t=>t.startsWith('DOOTOK'),900);await send(named('DOOT',[frames.length&255],4),'',true);if(!await ok)return fail();
@@ -719,7 +735,7 @@ async function bulk(tg,o,runs){if(!cCol)return false;const per=bigBulk?14:2,fram
     try{await wr(cCol,f)}catch(e){if(bigBulk){bigBulk=false;log('Frame da 100 byte rifiutato: passo a frame più piccoli.');return false}return fail()}
     const r=await a;if(!r||r.startsWith('ERROR'))return fail()}
   const dn=waitAck(t=>/^(DOOTCPOK|ERROR)/.test(t),1200);await send(named('DOOTCP'),'',true);const r=await dn;if(!r||!r.startsWith('DOOTCPOK'))return fail();
-  await send(named('DTARTCY',[1]),'',true);if(bulkState!==1)log('Invio in blocco accettato dal controller.');bulkState=1;bulkFail=0;drawing=true;
+  await send(named('DTARTCY',[cy]),'DTARTCY '+cy,cy===1);if(bulkState!==1)log('Invio in blocco accettato dal controller.');bulkState=1;bulkFail=0;drawing=true;
   tg.forEach((v,i)=>{sent[i]=kOf(v,o);cells[i]=v.c;paintCell(i)});stats.leds+=tg.length;return true}
 async function loop(){looping=true;quietAcks=true;const st=$('chStat');stats={leds:0,t:performance.now()};let lastUi=0;
   try{while(anim){const a=anim,o=opts(),t=(performance.now()-a.t0)/1000,tg=frame(a.d,a.d.anim?t:0,o),n=tg.length;
@@ -749,6 +765,24 @@ document.querySelectorAll('#dsS,#dsA').forEach(el=>el.onclick=e=>{const b=e.targ
 for(const id of ['ca','cb','ang','bands','per','cbri'])$(id).addEventListener('input',()=>{labels();remember();syncChips();kickPrev();if(anim&&!looping)loop()});
 for(const id of ['slot','thr'])$(id).addEventListener('input',()=>{labels();remember()});
 $('bStopCh').onclick=()=>{buzz();stopAnim()};
+
+/* ---------- Prove sul controller ---------- */
+const num=(id,lo,hi)=>Math.max(lo,Math.min(hi,Math.round(+$(id).value||0)));
+function lab(){if(!cCmd){toast('Prima connetti la striscia',1);return false}buzz();stopAnim();return true}
+const waveFrame=()=>{const o=opts();return{o,tg:frame(DS.find(d=>d.n==='Onde'),0,o)}};
+$('bTestCy').onclick=()=>{if(!lab())return;const v=num('tCy',0,255);
+  q(async()=>{const {o,tg}=waveFrame();log('PROVA 1: carico "Onde" come immagine e mando DTARTCY '+v);
+    if(await bulk(tg,o,toRuns(tg,o),v)){mode='paint';preview('paint');toast('DTARTCY '+v+' inviato: guarda se la striscia si muove')}
+    else toast('Il controller non ha accettato l\'immagine: guarda il registro',1)})};
+$('bTestMult').onclick=()=>{if(!lab())return;const k=num('tFx',1,10),id=FX[k-1],spd=num('tSpd',0,100),dir=num('tDir',0,1);
+  q(async()=>{const {o,tg}=waveFrame(),pal=tg.slice(0,255).map(v=>v.c),pct=o.bri;
+    log(`PROVA 2: effetto ${k} con ${pal.length} colori di "Onde", velocità ${spd}, direzione ${dir}`);
+    const ack=waitAck(t=>t.startsWith('MULTOK'));await send(P.mult(id,dir,spd,pal.length,pct),'MULT effetto '+k+' con '+pal.length+' colori');
+    if(!await ack)log('Nessun MULTOK: forse il controller non accetta '+pal.length+' colori','err');
+    await colourFrames(pct,pal);drawing=false;sent=[];mode='fx';fxId=id;markFx();preview('fx');toast('Effetto '+k+' inviato: guarda se l\'onda scorre')})};
+$('bTestMode').onclick=()=>{if(!lab())return;const m=num('tMode',0,255),spd=num('tMSpd',0,100);
+  q(async()=>{const o=opts();log(`PROVA 3: tutta la striscia col colore A, modo ${m}, velocità ${spd}`);drawing=false;await enterDraw();
+    await send(P.fill(cells.length,m,spd,o.A,o.bri),'DOOD riempi '+cells.length+' LED modo '+m+' velocità '+spd);sent=[];mode='paint';toast('Modo '+m+' inviato')})};
 
 /* ---------- Navigazione ---------- */
 let view=store.get('tab','color'),sub=store.get('sub','ch');
