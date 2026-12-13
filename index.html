@@ -862,18 +862,19 @@ $('bTestPlay').onclick=()=>{if(!lab())return;const dur=num('tScDur',1,65535);
 let lastDs=null;
 $('bTestDraw').onclick=()=>{const d=(cur&&cur.anim)?cur:(lastDs&&lastDs.anim?lastDs:DS.find(x=>x.n==='Onde'));if(!lab())return;
   const N=num('tPlN',2,255),u=+$('tPlUnit').value||1,sec=Math.max(0,+$('tPlDur').value||0),dur=Math.min(65535,Math.round(sec*u));
-  q(async()=>{const o=opts(),sc=[];
-    for(let i=0;i<N;i++){const tg=frame(d,i*o.per/N,o),runs=toRuns(tg,o),b=[];for(const r of runs)b.push(r.n>>8,r.n&255,...r.b);
-      sc.push(new Uint8Array([5+b.length,i,i,dur>>8,dur&255,4,...b]))}
-    const tr=sc.map(f=>(f.length-6)/7);
-    log(`PROVA 6: "${d.n}" in ${N} scene da ${sec} s, valore di durata inviato ${dur} = byte ${hex([dur>>8,dur&255])}${u>1?' (in '+({10:'decimi',100:'centesimi',1000:'millesimi'})[u]+')':''} (un giro di ${o.per} s), tratti per scena da ${Math.min(...tr)} a ${Math.max(...tr)}, pacchetti fino a ${Math.max(...sc.map(f=>f.length))} byte`);
-    if(sc.some(f=>f.length>256)){log('PROVA 6: una scena supera 255 byte: il controller non può riceverla in un pacchetto solo. Usa meno bande o un\'altra coreografia.','err');toast('Scene troppo dettagliate',1);return}
-    const a=waitAck(t=>/^(SPLAYOK|ERROR)/.test(t),1200);await send(named('SPLAY',[N,N]),'SPLAY '+N+' '+N);
+  q(async()=>{const o=opts(),pk=[],tr=[];
+    /* come l'app originale: al massimo 13 tratti per pacchetto; ogni pacchetto ripete scena, durata e tipo */
+    for(let i=0;i<N;i++){const runs=toRuns(frame(d,i*o.per/N,o),o);tr.push(runs.length);
+      for(let k=0;k<runs.length;k+=13){const b=[];for(const r of runs.slice(k,k+13))b.push(r.n>>8,r.n&255,...r.b);
+        pk.push({sc:i,f:new Uint8Array([5+b.length,pk.length&255,i,dur>>8,dur&255,4,...b])})}}
+    log(`PROVA 6: "${d.n}" in ${N} scene da ${sec} s, valore di durata inviato ${dur} = byte ${hex([dur>>8,dur&255])}${u>1?' (in '+({10:'decimi',100:'centesimi',1000:'millesimi'})[u]+')':''} (un giro di ${o.per} s), tratti per scena da ${Math.min(...tr)} a ${Math.max(...tr)}, ${pk.length} pacchetti in tutto`);
+    if(pk.length>255){log('PROVA 6: servono più di 255 pacchetti: usa meno scene o meno bande.','err');toast('Ciclo troppo grande',1);return}
+    const a=waitAck(t=>/^(SPLAYOK|ERROR)/.test(t),1200);await send(named('SPLAY',[N,pk.length]),'SPLAY '+N+' '+pk.length);
     let r=await a;if(!r||r.startsWith('ERROR')){log('PROVA 6: SPLAY '+(r?'rifiutato: '+r:'senza risposta'),'err');toast('Il controller non ha accettato SPLAY',1);return}
-    for(const [i,f] of sc.entries()){const w=waitAck(t=>/^(SPLAREOK|ERROR)/.test(t),1500);
-      try{await wr(cCol,f)}catch(e){log(`PROVA 6: scena ${i+1} (${f.length} byte, ${tr[i]} tratti) non scritta: ${e&&e.message||e}`,'err');toast('Scena '+(i+1)+' troppo grande per il Bluetooth',1);return}
-      log(`→ scena ${i+1}: ${tr[i]} tratti, ${f.length} byte  `+hex(f.slice(0,20))+(f.length>20?' …':''));
-      r=await w;if(!r||r.startsWith('ERROR')){log(`PROVA 6: scena ${i+1} (${tr[i]} tratti) `+(r?'rifiutata: '+r:'senza risposta'),'err');toast('Scena '+(i+1)+' non accettata',1);return}}
+    for(const [i,{sc,f}] of pk.entries()){const w=waitAck(t=>/^(SPLAREOK|ERROR)/.test(t),1500);
+      try{await wr(cCol,f)}catch(e){log(`PROVA 6: pacchetto ${i+1} (scena ${sc+1}, ${f.length} byte) non scritto: ${e&&e.message||e}`,'err');toast('Pacchetto '+(i+1)+' non scritto',1);return}
+      log(`→ pacchetto ${i+1}/${pk.length}, scena ${sc+1}: ${(f.length-6)/7} tratti  `+hex(f.slice(0,20))+(f.length>20?' …':''));
+      r=await w;if(!r||r.startsWith('ERROR')){log(`PROVA 6: pacchetto ${i+1} (scena ${sc+1}) `+(r?'rifiutato: '+r:'senza risposta'),'err');toast('Pacchetto '+(i+1)+' non accettato',1);return}}
     const c=waitAck(t=>/^(SPLACPOK|ERROR)/.test(t),1500);await send(named('SPLACP'),'SPLACP');
     r=await c;if(!r||r.startsWith('ERROR')){log('PROVA 6: SPLACP '+(r?'rifiutato: '+r:'senza risposta'),'err');toast('Il controller non ha chiuso il ciclo',1);return}
     await send(named('STARTCY',[1]),'STARTCY 1');drawing=false;sent=[];mode='fx';preview('fx');
