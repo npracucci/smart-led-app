@@ -12,6 +12,7 @@ Documentazione tecnica ricostruita dall'analisi dei pacchetti dell'app originale
   - **Comandi cifrati (`TX`):** `d44bc439-abfd-45a2-b575-925416129600` (`…9600`) — pacchetti da **16 byte** cifrati con AES-128-ECB.
   - **Risposte / Notifiche (`RX`):** `d44bc439-abfd-45a2-b575-925416129601` (`…9601`) — pacchetti da 16 byte cifrati AES-128-ECB. Il primo byte del testo in chiaro (`d[0]`) indica la lunghezza della stringa ASCII di risposta (`d[1 .. 1+d[0]]`).
   - **Flusso dati in chiaro (`BULK`):** `d44bc439-abfd-45a2-b575-92541612960a` (`…960a`) — invio multi-frame **non cifrato** usato per palette colori e disegni/scene.
+  - **Stream ritmo cifrato (`MIC / AUDIO`):** `d44bc439-abfd-45a2-b575-92541612960b` (`…960b`) — rilevata nei log del 14/12/2026 (`TR2309R012-01`), riceve pacchetti da **16 byte cifrati AES-128-ECB** ogni ~120 ms durante la modalità microfono del telefono (es. `02 00 01 ...` nel silenzio iniziale; significato completo dei byte da verificare con audio attivo).
 - **Servizio OTA:** `0xAE00` — **mai toccato** dall'app.
 
 > **Nota MTU / Dimensione frame su `…960a`:**
@@ -122,6 +123,22 @@ Dopo la connessione l'app del produttore fa uno scambio su un'altra caratteristi
   ```
   - `keep = 1`: salva il disegno sul controller.
   - `keep = 0`: annulla/scarta.
+
+### 3.5 Modalità Ritmo / Microfono Controller (`MIC`, `RSTOPR`) — dai log btsnoop del 14/12/2026
+- **Avvia microfono integrato sul controller (`MIC`):**
+  ```text
+  [6] "MIC" [on] [sens] [style]
+  ```
+  - Osservati in cattura reale: `06 "MIC" 01 64 00` e 5 s dopo `06 "MIC" 01 64 01`.
+  - `on`: `1` = attivo (dedotto).
+  - `sens`: `0x64` (`100`, verosimilmente sensibilità `1..100`).
+  - `style`: indice effetto microfono interno (`0, 1, ...`; numero massimo di stili e eventuale ACK su `…9601` da verificare sul campo).
+
+- **Ferma modalità ritmo (`RSTOPR`):**
+  ```text
+  [6] "RSTOPR"
+  ```
+  - Osservato prima dell'avvio della modalità microfono (`06 52 53 54 4F 50 52`).
 
 ---
 
