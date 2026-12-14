@@ -406,15 +406,31 @@ input[type=number]{min-height:42px;width:96px;border:1.5px solid var(--line);bor
               <div class="pxsets" id="pxSets"></div>
               <div class="pxgrid" id="pxGrid" aria-label="Griglia dell'immagine, 8 per 8"></div>
             </div>
+            <div class="field">
+              <div class="lab"><span>Dimensione</span><span class="val" id="vPxSize">55 %</span></div>
+              <input type="range" id="pxSize" min="25" max="100" step="5" value="55" aria-label="Dimensione testo o immagine">
+            </div>
             <div class="field"><div class="lab"><span>Scorrimento</span></div>
               <div class="seg" id="scrollSeg"><button type="button" data-v="h" aria-pressed="true">Orizzontale</button><button type="button" data-v="v" aria-pressed="false">Verticale</button><button type="button" data-v="a" aria-pressed="false">Attorno</button></div>
+            </div>
+            <div class="field"><div class="lab"><span>Direzione scorrimento</span></div>
+              <div class="seg" id="scrollDirSeg"><button type="button" data-v="1" aria-pressed="true">← Sinistra</button><button type="button" data-v="-1" aria-pressed="false">→ Destra</button></div>
+            </div>
+            <div class="field"><div class="lab"><span>Orientamento testo</span></div>
+              <div class="seg" id="txtOrientSeg">
+                <button type="button" data-v="0" aria-pressed="true">0°</button>
+                <button type="button" data-v="col" aria-pressed="false">Colonna</button>
+                <button type="button" data-v="90" aria-pressed="false">+90°</button>
+                <button type="button" data-v="-90" aria-pressed="false">-90°</button>
+                <button type="button" data-v="180" aria-pressed="false">180°</button>
+              </div>
             </div>
             <div class="field"><div class="lab"><span>Sfondo</span></div>
               <div class="seg" id="bgSeg"><button type="button" data-v="1" aria-pressed="true">Spento</button><button type="button" data-v="0" aria-pressed="false">Colore B</button></div>
             </div>
             <p class="hint">Usa la forma della mappa e avanza al ritmo impostato in Coreografie ("Cambio scena ogni" o "Live dal telefono").</p>
           </div>
-          <input type="hidden" id="scroll" value="h"><input type="hidden" id="bgoff" value="1"><input type="hidden" id="pix" value="">
+          <input type="hidden" id="scroll" value="h"><input type="hidden" id="scrollDir" value="1"><input type="hidden" id="txtOrient" value="0"><input type="hidden" id="bgoff" value="1"><input type="hidden" id="pix" value="">
         </div>
       </div>
     </div>
@@ -806,7 +822,7 @@ function setPower(on){power=on;store.set('power',on);$('bPower').setAttribute('a
 $('bPower').onclick=()=>{buzz(15);const on=!power;if(!on)stopAnim();q(()=>send(P.turn(on),'TURN '+(on?'on':'off')));setPower(on);toast(on?'Striscia accesa':'Striscia spenta')};
 
 /* ---------- Controlli riutilizzabili ---------- */
-const IDS=['c1','c2','bri','style','spd','dir','fxbri','fxspd','fxdir','pc','pl','pm','ps','tool','cnt','mixLim','slot','thr','ca','cb','ang','bands','per','cbri','fast','chMode','step','txt','scroll','bgoff','pix','around','scanMode','opt3d'];
+const IDS=['c1','c2','bri','style','spd','dir','fxbri','fxspd','fxdir','pc','pl','pm','ps','tool','cnt','mixLim','slot','thr','ca','cb','ang','bands','per','cbri','fast','chMode','step','txt','pxSize','scroll','scrollDir','txtOrient','bgoff','pix','around','scanMode','opt3d'];
 for(const id of IDS){const v=store.get(id,null);if(v!==null&&$(id))$(id).value=v}
 const remember=()=>{for(const id of IDS)store.set(id,$(id).value)};
 const set=(id,v)=>{$(id).value=v;$(id).dispatchEvent(new Event('input'))};
@@ -1608,7 +1624,7 @@ const mixc=(a,b,f)=>a.map((v,k)=>Math.round(v+(b[k]-v)*f));
 const fr=x=>x-Math.floor(x);
 const qz=(x,n)=>Math.min(n-1,Math.floor(x*n))/(n-1);
 const hash=i=>fr(Math.sin(i*127.1+311.7)*43758.5453);
-function opts(){const o={A:rgb($('ca').value),B:rgb($('cb').value),th:+$('ang').value,n:+$('bands').value,per:+$('per').value,bri:+$('cbri').value,around:$('around').value==='1',step:+$('step').value||1,txt:$('txt').value,scroll:$('scroll').value,bgOff:$('bgoff').value==='1',pix:$('pix').value},g=geom(),k=o.th+(o.around?'a':'');
+function opts(){const o={A:rgb($('ca').value),B:rgb($('cb').value),th:+$('ang').value,n:+$('bands').value,per:+$('per').value,bri:+$('cbri').value,around:$('around').value==='1',step:+$('step').value||1,txt:$('txt').value,pxSize:+$('pxSize').value||55,scroll:$('scroll').value,scrollDir:$('scrollDir').value,txtOrient:$('txtOrient').value,bgOff:$('bgoff').value==='1',pix:$('pix').value},g=geom(),k=o.th+(o.around?'a':'');
   if(g.key!==k){const c=Math.cos(o.th*Math.PI/180),s=Math.sin(o.th*Math.PI/180),d=g.pts.map(p=>g.ok?p.x*c+p.y*s:(o.th>90&&o.th<=270?1-p.i:p.i)),lo=Math.min(...d),hi=Math.max(...d);
     g.pts.forEach((p,i)=>p.s=o.around?p.th:hi>lo?(d[i]-lo)/(hi-lo):0);g.key=k}
   return o}
@@ -1628,19 +1644,24 @@ const PIXSETS={
   'Pupazzo':['..###...','..###...','...#....','.#####..','#######.','#######.','.#####..','........'],
   'Vuota':['........','........','........','........','........','........','........','........']};
 const pixDefault=PIXSETS['Cuore'].join('');
-function textBitmap(t,vert){const ch=[...(t||' ').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')].map(c=>FONT[c]||FONT['?']);
-  if(vert){const w=5,h=ch.length*8;return{w,h,on:(x,y)=>{const c=ch[Math.floor(y/8)],r=y%8;if(!c||r>6)return false;const o=Math.floor((5-c.length)/2),col=c[x-o];return !!(col&&(col>>r)&1)}}}
-  const cols=[];ch.forEach((c,i)=>{if(i)cols.push(0);cols.push(...c)});return{w:cols.length,h:7,on:(x,y)=>!!((cols[x]>>y)&1)}}
+function textBitmap(t,orient='0'){const ch=[...(t||' ').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')].map(c=>FONT[c]||FONT['?']);
+  if(orient==='col'){const w=5,h=Math.max(7,ch.length*8-1);return{w,h,on:(x,y)=>{const c=ch[Math.floor(y/8)],r=y%8;if(!c||r>6)return false;const o=Math.floor((5-c.length)/2),col=c[x-o];return !!(col&&(col>>r)&1)}}}
+  const cols=[];ch.forEach((c,i)=>{if(i)cols.push(0);cols.push(...c)});
+  const base={w:cols.length||1,h:7,on:(x,y)=>!!((cols[x]>>y)&1)};
+  if(orient==='90')return{w:base.h,h:base.w,on:(x,y)=>base.on(y,base.h-1-x)};
+  if(orient==='-90')return{w:base.h,h:base.w,on:(x,y)=>base.on(base.w-1-y,x)};
+  if(orient==='180')return{w:base.w,h:base.h,on:(x,y)=>base.on(base.w-1-x,base.h-1-y)};
+  return base}
 function pixBitmap(s){s=(s&&s.length===64)?s:pixDefault;return{w:8,h:8,on:(x,y)=>s[y*8+x]==='#'}}
 const scrollCache={key:'',v:null};
-function scrollCtx(kind,o){const g=geom(),key=kind+'|'+(kind==='t'?o.txt:o.pix)+'|'+o.scroll+'|'+g.pts.length+'|'+g.ok;if(scrollCache.key===key)return scrollCache.v;
-  const vert=o.scroll==='v',bm=kind==='t'?textBitmap(o.txt,vert):pixBitmap(o.pix),{x0,x1,y0,y1}=g.bb,W=x1-x0,H=y1-y0;let v;
-  if(o.scroll==='a'){const rm=g.pts.reduce((s,p)=>s+p.rad,0)/g.pts.length,circ=Math.max(bm.w+2,Math.round(2*Math.PI*rm*(W/2||1)/((H||W||1)/bm.h)));
-    v={len:bm.w+circ,at:(p,k)=>{const row=Math.min(bm.h-1,Math.floor((1-p.h)*bm.h)),col=Math.floor(fr(p.th+.5/circ)*circ),x=((col+k)%(bm.w+circ))-circ;return x>=0&&x<bm.w&&bm.on(x,row)}}}
-  else if(!vert){const cell=H>1e-6?H/bm.h:(W||1)/Math.max(8,bm.w),vis=Math.max(1,Math.ceil((W||cell)/cell)),off=H>1e-6?0:Math.floor(bm.h/2);
-    v={len:bm.w+vis,at:(p,k)=>{const row=H>1e-6?Math.min(bm.h-1,Math.floor((y1-p.y)/cell)):off,x=Math.floor((p.x-x0)/cell)+k-vis;return x>=0&&x<bm.w&&bm.on(x,row)}}}
-  else{const span=H>1e-6?W:(W||1),cell=span>1e-6?span/bm.w:1,vis=Math.max(1,Math.ceil((H>1e-6?H:span)/cell));
-    v={len:bm.h+vis,at:(p,k)=>{const col=Math.min(bm.w-1,Math.floor((p.x-x0)/cell)),y=Math.floor(H>1e-6?(y1-p.y)/cell:(p.x-x0)/cell)+k-vis;return y>=0&&y<bm.h&&bm.on(col,y)}}}
+function scrollCtx(kind,o){const g=geom(),key=kind+'|'+(kind==='t'?o.txt+'|'+o.txtOrient:o.pix)+'|'+o.scroll+'|'+o.scrollDir+'|'+o.pxSize+'|'+g.pts.length+'|'+g.ok;if(scrollCache.key===key)return scrollCache.v;
+  const bm=kind==='t'?textBitmap(o.txt,o.txtOrient):pixBitmap(o.pix),{x0,x1,y0,y1}=g.bb,W=x1-x0,H=y1-y0,scale=Math.max(.2,Math.min(1,(+o.pxSize||55)/100)),dir=o.scrollDir==='-1'?-1:1;let v;
+  if(o.scroll==='a'){const cell=(H>1e-6?H:(W||1))*scale/bm.h,rm=g.pts.reduce((s,p)=>s+p.rad,0)/g.pts.length,circ=Math.max(6,Math.round(2*Math.PI*rm*(W/2||1)/cell)),len=bm.w+circ,top=(1-scale)/2;
+    v={len,at:(p,k)=>{const row=Math.floor(((1-p.h)-top)/(scale/bm.h));if(row<0||row>=bm.h)return false;const kEff=dir===1?k:(len-k)%len,col=Math.floor(fr(p.th+.5/circ)*circ),x=((col+kEff)%len)-circ;return x>=0&&x<bm.w&&bm.on(x,row)}}}
+  else if(o.scroll==='h'){const bandH=(H>1e-6?H:(W||1))*scale,cell=H>1e-6?bandH/bm.h:((W||1)/Math.max(8,bm.w))*scale,vis=Math.max(1,Math.ceil((W||cell)/cell)),len=bm.w+vis,yTop=(y0+y1)/2+bandH/2;
+    v={len,at:(p,k)=>{const row=H>1e-6?Math.floor((yTop-p.y)/cell):Math.floor(bm.h/2);if(row<0||row>=bm.h)return false;const kEff=dir===1?k:(len-k)%len,x=Math.floor((p.x-x0)/cell)+kEff-vis;return x>=0&&x<bm.w&&bm.on(x,row)}}}
+  else{const bandW=(W||1)*scale,cell=H>1e-6?bandW/bm.w:((W||1)/Math.max(8,bm.h))*scale,vis=Math.max(1,Math.ceil((H>1e-6?H:(W||cell))/cell)),len=bm.h+vis,xLeft=(x0+x1)/2-bandW/2;
+    v={len,at:(p,k)=>{const col=H>1e-6?Math.floor((p.x-xLeft)/cell):Math.floor(bm.w/2);if(col<0||col>=bm.w)return false;const kEff=dir===1?k:(len-k)%len,y=Math.floor((H>1e-6?(y1-p.y):(p.x-x0))/cell)+kEff-vis;return y>=0&&y<bm.h&&bm.on(col,y)}}}
   scrollCache.key=key;scrollCache.v=v;return v}
 const scrollF=kind=>(p,t,o)=>{const c=scrollCtx(kind,o),k=Math.floor(t/o.step+1e-6)%c.len;return c.at(p,k)?o.A:(o.bgOff?K:o.B)};
 const XMAS=[[255,0,0],[0,200,0],[255,170,0],[0,60,255],[255,255,255]];
@@ -1928,8 +1949,11 @@ $('bRunText').onclick=()=>startDesign(DS[12]);
 $('bRunPix').onclick=()=>startDesign(DS[13]);
 
 const chChanged=()=>{labels();remember();syncChips();kickPrev();if(anim&&!looping)loop();if(savedMode()){clearTimeout(cycTimer);cycTimer=setTimeout(uploadCycle,800)}};
-for(const id of ['ca','cb','ang','bands','per','step','txt'])$(id).addEventListener('input',chChanged);
-seg($('scrollSeg'),$('scroll'),chChanged);
+for(const id of ['ca','cb','ang','bands','per','step','txt','pxSize'])$(id).addEventListener('input',chChanged);
+const syncScrollDirLabels=()=>{const v=$('scroll').value==='v',bs=$('scrollDirSeg').querySelectorAll('button');bs[0].textContent=v?'↑ Su':'← Sinistra';bs[1].textContent=v?'↓ Giù':'→ Destra'};
+seg($('scrollSeg'),$('scroll'),()=>{syncScrollDirLabels();chChanged()});syncScrollDirLabels();
+seg($('scrollDirSeg'),$('scrollDir'),chChanged);
+seg($('txtOrientSeg'),$('txtOrient'),chChanged);
 seg($('aroundSeg'),$('around'),()=>{$('angWrap').hidden=$('around').value==='1';chChanged()});
 $('angWrap').hidden=$('around').value==='1';
 seg($('bgSeg'),$('bgoff'),chChanged);
@@ -1982,7 +2006,7 @@ $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText([...logEl.c
 const dirName=a=>({0:'→ destra',90:'↑ su',180:'← sinistra',270:'↓ giù'}[a]||a+'°');
 function labels(){$('vSpd').textContent=$('spd').value;$('vFxSpd').textContent=$('fxspd').value;
   $('vPl').textContent=$('pl').value+' %';$('vPs').textContent=$('ps').value;$('vMixLim').textContent=$('mixLim').value==='100'?'100 % (Off)':$('mixLim').value+' %';
-  $('vSlot').textContent=$('slot').value+' ms';$('vThr').textContent=$('thr').value;
+  $('vPxSize').textContent=$('pxSize').value+' %';$('vSlot').textContent=$('slot').value+' ms';$('vThr').textContent=$('thr').value;
   $('vAng').textContent=dirName(+$('ang').value);$('vBands').textContent=$('bands').value;$('vPer').textContent=$('per').value+' s';$('vStep').textContent=$('step').value+' s'}
 addEventListener('resize',()=>{if(view==='lights'){if(lightTab==='solid')W1.draw();kickPrev()}if(view==='paint')drawPaintMap();if(view==='scan')drawScanCanvas()});
 
