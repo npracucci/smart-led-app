@@ -1,0 +1,11 @@
+{
+  "appId": "io.github.npracucci.smartled",
+  "appName": "Striscia LED",
+  "webDir": "www",
+  "backgroundColor": "#0d0f12",
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": true
+  }
+}

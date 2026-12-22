@@ -698,6 +698,20 @@ input[type=number]{min-height:42px;width:96px;border:1.5px solid var(--line);bor
       <button type="button" class="btn acc" id="bInstall" hidden>Installa l'app</button>
     </div>
 
+    <div class="card" id="androidCard" hidden>
+      <h3>App Android &amp; Background</h3>
+      <div class="kv"><span>Versione UI</span><span class="val" id="androidVer">—</span></div>
+      <div class="kv"><span>Batteria</span><span class="val" id="androidBat">—</span></div>
+      <div class="row">
+        <button type="button" class="btn" id="bCheckUpd">Controlla aggiornamenti</button>
+        <button type="button" class="btn acc" id="bApplyUpd" hidden>Riavvia e aggiorna</button>
+      </div>
+      <div class="row">
+        <button type="button" class="btn" id="bBatSet">Impostazioni batteria</button>
+      </div>
+      <p class="hint">La connessione Bluetooth e il microfono restano attivi in un servizio Android in primo piano anche quando cambi app o blocchi lo schermo. Gli aggiornamenti pubblicati su GitHub Pages si scaricano automaticamente.</p>
+    </div>
+
     <div class="card">
       <h3>Striscia &amp; Bluetooth</h3>
       <div class="kv"><span>Dispositivo</span><span class="val" id="devInfo">—</span></div>
@@ -796,7 +810,22 @@ function log(t,cls){const d=document.createElement('div');if(cls)d.className=cls
 let toastT=0;
 function toast(t,err){const el=$('toast');el.textContent=t;el.className='toast on'+(err?' err':'');clearTimeout(toastT);toastT=setTimeout(()=>el.className='toast'+(err?' err':''),err?4200:2400)}
 const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms||8)}catch{}};
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const Cap=window.Capacitor;
+const isNative=!!(Cap&&typeof Cap.isNativePlatform==='function'&&Cap.isNativePlatform()&&Cap.Plugins&&Cap.Plugins.LedBle);
+const Nat=isNative?Cap.Plugins.LedBle:null;
+const b64Enc=u=>{let s='';for(let i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)};
+const b64Dec=b=>{const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u};
+const natTickWaiters=[];
+let natTickActive=false;
+const sleep=ms=>new Promise(r=>{
+  if(isNative&&natTickActive&&ms>=16){
+    const due=performance.now()+ms;let done=false;
+    const w={due,res:()=>{if(done)return;done=true;clearTimeout(fb);r()}};
+    const fb=setTimeout(()=>{const i=natTickWaiters.indexOf(w);if(i>=0)natTickWaiters.splice(i,1);w.res()},ms+250);
+    natTickWaiters.push(w);return;
+  }
+  setTimeout(r,ms);
+});
 const store={get(k,d){try{const v=localStorage.getItem('ledctl.'+k);return v===null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem('ledctl.'+k,JSON.stringify(v))}catch{}}};
 const dpr=()=>Math.min(2,window.devicePixelRatio||1);
 const inFrame=(()=>{try{return window.top!==window.self}catch{return true}})();
@@ -820,35 +849,68 @@ function applyTheme(t){
 
 /* ---------- Bluetooth ---------- */
 const SVC=0xfff0,U='d44bc439-abfd-45a2-b575-9254161296';
-let dev=null,cCmd=null,cCol=null,big=true,acks=false,userDisc=false,useChooser=false,lastTap=0;
+let dev=null,cCmd=null,cCol=null,big=true,acks=false,userDisc=false,useChooser=false,lastTap=0,resumeAnim=null,natDevName='',natDevAddr='';
 const waiters=[];
 function waitAck(test,ms=1000){return new Promise(res=>{const w={test,res};waiters.push(w);setTimeout(()=>{const i=waiters.indexOf(w);if(i>=0){waiters.splice(i,1);res(null)}},ms)})}
-function onNotify(e){const v=new Uint8Array(e.target.value.buffer);let txt='';
+function onNotifyBytes(v){let txt='';
   if(v.length===16){const d=dec(v);txt=String.fromCharCode(...d.slice(1,1+Math.min(d[0],15))).replace(/[^\x20-\x7e]/g,'·');if(!(quietAcks&&/^(DOOD|DOOT|DTART|SPLA)/.test(txt)))log('← '+txt+'   ['+hex(d)+']','rx')}
   else log('← '+hex(v),'rx');
   for(const w of waiters.slice())if(w.test(txt)){waiters.splice(waiters.indexOf(w),1);w.res(txt)}}
+function onNotify(e){onNotifyBytes(new Uint8Array(e.target.value.buffer))}
 let chain=Promise.resolve();
 const q=fn=>(chain=chain.then(fn).catch(e=>{log('Errore: '+(e&&e.message||e),'err')}));
-async function wr(ch,data){if(ch.writeValueWithoutResponse)await ch.writeValueWithoutResponse(data);else await ch.writeValue(data)}
+async function wr(ch,data){
+  if(isNative){const bytes=data instanceof Uint8Array?data:new Uint8Array(data.buffer||data);const p={dataB64:b64Enc(bytes)};if(ch===cCol)await Nat.writeBulk(p);else await Nat.writeCmd(p);return}
+  if(ch.writeValueWithoutResponse)await ch.writeValueWithoutResponse(data);else await ch.writeValue(data)}
 async function send(plain,label,quiet){const c=enc(plain);
   if(!cCmd){if(!quiet)log(label+' (non inviato: striscia non connessa)  '+hex(plain),'rx');return}
   await wr(cCmd,c);if(!quiet)log('→ '+label+'   chiaro '+hex(plain)+'   cifrato '+hex(c))}
-function setState(s){const b=$('bConn');b.dataset.s=s;const nm=(dev&&dev.name)||store.get('devName','');
+function setState(s){const b=$('bConn');b.dataset.s=s;const nm=(isNative?natDevName:(dev&&dev.name))||store.get('devName','');
   $('connTxt').textContent=s==='on'?(nm||'Connessa'):s==='busy'?'Connessione…':(nm&&!useChooser?'Riconnetti':'Connetti');
   $('devInfo').textContent=s==='on'?nm+' · connessa':nm?nm+' · non connessa':'—';$('bDisc').disabled=s!=='on'}
+function syncBgService(){if(!isNative)return;const streaming=!!(anim&&(anim.d.anim||anim.mic));natTickActive=streaming;
+  const text=streaming?(anim.mic?'Musica · '+(anim.d.n||'Microfono'):'Coreografia: '+anim.d.n):(cCmd?'Connessa':'Connessione…');
+  Nat.updateStatus({text,streaming,tickMs:streaming?28:0}).catch(()=>{})}
 function banner(t){const el=$('btBanner');el.hidden=!t;el.textContent=t||'';syncBarHeight()}
-function btMsg(blocked){banner(!navigator.bluetooth?'Web Bluetooth non disponibile: usa Chrome/Edge su Android, Windows o macOS.':
+function btMsg(blocked){if(isNative){banner('');return}banner(!navigator.bluetooth?'Web Bluetooth non disponibile: usa Chrome/Edge su Android, Windows o macOS.':
   blocked?'Bluetooth bloccato in un riquadro: apri la pagina direttamente in Chrome o dall\'app installata.':'')}
 const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('tempo scaduto')),ms))]);
 async function knownDevice(){try{if(!navigator.bluetooth||!navigator.bluetooth.getDevices)return null;const ds=await navigator.bluetooth.getDevices(),id=store.get('devId',null);
   return ds.find(d=>d.id===id)||ds.find(d=>/^(ISP|IDL|ULK)-/.test(d.name||''))||null}catch{return null}}
+function pickNativeDevice(list){return new Promise(res=>{
+  const ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.65);display:grid;place-items:center;padding:20px';
+  const box=document.createElement('div');box.className='card';box.style.cssText='width:min(360px,100%);gap:10px';
+  box.innerHTML='<h3>Scegli la striscia LED</h3>'+list.map((d,i)=>`<button type="button" class="btn" data-i="${i}" style="justify-content:space-between"><span>${d.name}</span><span class="hint">${d.rssi} dBm</span></button>`).join('')+'<button type="button" class="btn" data-i="-1">Annulla</button>';
+  ov.appendChild(box);document.body.appendChild(ov);
+  box.onclick=e=>{const b=e.target.closest('button');if(!b)return;const idx=+b.dataset.i;ov.remove();res(idx>=0?list[idx]:null)};
+})}
 async function attach(d){dev=d;if(!d._l){d.addEventListener('gattserverdisconnected',onGone);d._l=1}
   const srv=await d.gatt.connect(),s=await srv.getPrimaryService(SVC);
   cCmd=await s.getCharacteristic(U+'00');cCol=await s.getCharacteristic(U+'0a');
   try{const n=await s.getCharacteristic(U+'01');n.addEventListener('characteristicvaluechanged',onNotify);await n.startNotifications();acks=true}catch(e){acks=false;log('Risposte non disponibili: '+e.message,'err')}
   store.set('devId',d.id);store.set('devName',d.name||'');useChooser=false;setState('on');banner('');log('Connessa a '+(d.name||'dispositivo'));toast('Connessa a '+(d.name||'striscia'));buzz(25);
   if(anim&&!looping){sent=[];drawing=false;loop()}if(cycPending&&savedMode())uploadCycle()}
+async function connectNative(){
+  if(cCmd){if(Date.now()-lastTap<3000){userDisc=true;resumeAnim=null;await Nat.disconnect();return}lastTap=Date.now();toast('Tocca di nuovo per disconnettere');return}
+  setState('busy');
+  try{
+    const perms=await Nat.ensurePermissions({});
+    if(!perms.ble){setState('off');toast('Concedi il permesso Dispositivi nelle vicinanze',1);return}
+    if(!useChooser){
+      const saved=await Nat.getSavedDevice();
+      if(saved&&saved.address){natDevName=saved.name||'';natDevAddr=saved.address;await Nat.connect({address:saved.address,name:saved.name||''});return}
+    }
+    toast('Cerco strisce LED nelle vicinanze…');
+    const res=await Nat.scanDevices({timeoutMs:4500});
+    const list=res&&res.devices||[];
+    if(!list.length){setState('off');useChooser=false;toast('Nessuna striscia trovata (ISP-/IDL-/ULK-)',1);return}
+    const chosen=list.length===1?list[0]:await pickNativeDevice(list);
+    if(!chosen){setState('off');return}
+    natDevName=chosen.name||'';natDevAddr=chosen.address;useChooser=false;
+    await Nat.connect({address:chosen.address,name:chosen.name||''});
+  }catch(e){cCmd=cCol=null;setState('off');log('Errore connessione Android: '+(e&&e.message||e),'err');toast('Connessione non riuscita: '+(e&&e.message||e),1)}}
 async function connect(){
+  if(isNative)return connectNative();
   if(cCmd){if(Date.now()-lastTap<3000){userDisc=true;dev.gatt.disconnect();return}lastTap=Date.now();toast('Tocca di nuovo per disconnettere');return}
   if(!navigator.bluetooth){btMsg();toast('Bluetooth non disponibile in questo browser',1);return}
   setState('busy');
@@ -867,10 +929,37 @@ async function onGone(){cCmd=cCol=null;drawing=false;stopAnim();setState('off');
   for(let k=0;k<3;k++){await sleep(1000*2**k);if(cCmd||userDisc)return;try{setState('busy');await withTimeout(attach(dev),8000);return}catch{cCmd=cCol=null;setState('off')}}
   toast('Non riesco a riconnettermi: tocca Connetti.',1)}
 $('bConn').onclick=()=>{buzz();connect()};
-$('bDisc').onclick=()=>{if(dev&&dev.gatt.connected){userDisc=true;dev.gatt.disconnect()}};
-(async()=>{if(!navigator.bluetooth){btMsg();return}
-  let av=true;try{av=await navigator.bluetooth.getAvailability()}catch{}
-  if(!av)banner('Il Bluetooth sembra spento o non disponibile su questo dispositivo.');setState('off')})();
+$('bDisc').onclick=()=>{if(isNative){if(cCmd){userDisc=true;resumeAnim=null;Nat.disconnect()}}else if(dev&&dev.gatt.connected){userDisc=true;dev.gatt.disconnect()}};
+if(isNative){
+  Nat.addListener('bleNotify',ev=>{if(ev&&ev.dataB64)onNotifyBytes(b64Dec(ev.dataB64))});
+  Nat.addListener('bleTick',()=>{const now=performance.now();for(let i=natTickWaiters.length-1;i>=0;i--){if(now>=natTickWaiters[i].due){const w=natTickWaiters.splice(i,1)[0];w.res()}}});
+  Nat.addListener('bleAction',ev=>{if(ev.action==='stop'){stopAnim();toast('Animazione fermata dalla notifica')}else if(ev.action==='disconnect'){userDisc=true;resumeAnim=null}});
+  Nat.addListener('bleState',ev=>{
+    if(ev.name)natDevName=ev.name;if(ev.address)natDevAddr=ev.address;
+    if(ev.state==='on'){
+      cCmd='native-cmd';cCol='native-col';acks=!!ev.acks;bigBulk=(ev.mtu||23)>=103;useChooser=false;
+      store.set('devName',natDevName);setState('on');banner('');
+      log('Connessa (Android nativo) a '+(natDevName||natDevAddr)+' · MTU '+(ev.mtu||23)+(bigBulk?' (frame 100 B)':' (frame ridotti)'));
+      toast('Connessa a '+(natDevName||'striscia'));buzz(25);
+      if(resumeAnim){anim=resumeAnim;cur=resumeAnim.d;resumeAnim=null;markDs();kickPrev();sent=[];drawing=false;syncBgService();if(!looping)loop()}
+      else if(anim&&!looping){sent=[];drawing=false;syncBgService();loop()}
+      else syncBgService();
+      if(cycPending&&savedMode())uploadCycle();
+    }else if(ev.state==='busy'){setState('busy')}
+    else{
+      const wasConnected=!!cCmd;cCmd=cCol=null;drawing=false;setState('off');
+      if(ev.reason==='user'||userDisc){userDisc=false;resumeAnim=null;stopAnim();log('Disconnessa');toast('Disconnessa')}
+      else if(wasConnected){if(anim)resumeAnim=anim;log('Connessione persa: riconnessione automatica in corso…','err');toast('Connessione persa, riprovo…',1)}
+      else if(ev.reason){useChooser=true;log('Connessione non riuscita: '+ev.reason,'err');toast('Connessione non riuscita: '+ev.reason,1)}
+    }
+  });
+  (async()=>{const info=await Nat.isAvailable();if(!info.enabled)banner('Attiva il Bluetooth del telefono per connettere la striscia.');
+    if(info.connected){cCmd='native-cmd';cCol='native-col';acks=!!info.acks;bigBulk=(info.mtu||23)>=103;natDevName=info.name||'';natDevAddr=info.address||'';setState('on')}else setState('off')})();
+}else{
+  (async()=>{if(!navigator.bluetooth){btMsg();return}
+    let av=true;try{av=await navigator.bluetooth.getAvailability()}catch{}
+    if(!av)banner('Il Bluetooth sembra spento o non disponibile su questo dispositivo.');setState('off')})();
+}
 
 /* ---------- Stato globale e Power ---------- */
 let power=store.get('power',true),mode=store.get('mode','solid'),lightTab=store.get('lightTab','solid'),fxId=store.get('fxId',1);
@@ -974,7 +1063,7 @@ let cells=[],drawing=false,paintView='map',paintAngle=0,brushRad=26;
 const ledsEl=$('leds'),paintCv=$('paintCv');
 function build(){G=null;const n=Math.max(1,Math.min(1000,+$('cnt').value||1));cells=[...Array(n)].map((_,i)=>cells[i]||[0,0,0]);
   ledsEl.innerHTML=cells.map((_,i)=>`<b data-i="${i}">${i}</b>`).join('');cells.forEach((c,i)=>paintCell(i));drawPaintMap()}
-function paintCell(i){const b=ledsEl.children[i];if(!b)return;const c=cells[i],lit=c.some(v=>v);b.style.background=lit?css(c):'';b.style.setProperty('--c',lit?css(c):'transparent');b.classList.toggle('lit',lit)}
+function paintCell(i){if(document.hidden)return;const b=ledsEl.children[i];if(!b)return;const c=cells[i],lit=c.some(v=>v);b.style.background=lit?css(c):'';b.style.setProperty('--c',lit?css(c):'transparent');b.classList.toggle('lit',lit)}
 const pend=new Map();let pumping=false;
 function brush(){const erase=$('tool').value==='erase';return{c:erase?[0,0,0]:rgb($('pc').value),light:+$('pl').value,m:erase?2:+$('pm').value,s:(erase||+$('pm').value===2)?100:+$('ps').value}}
 async function enterDraw(){if(drawing)return;drawing=true;cells=cells.map(()=>[0,0,0]);cells.forEach((c,i)=>paintCell(i));drawPaintMap();sent=cells.map(()=>BLACK);await send(P.den(),'DEN 00 (modalità disegno)',quietAcks);await sleep(60)}
@@ -1073,8 +1162,8 @@ const SIDE_DESC={
   l:'Un quarto di giro verso sinistra (-90°), stessa distanza e altezza.'
 };
 
-async function keepAwake(on){try{if(on&&!wl&&navigator.wakeLock){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}else if(!on&&wl){await wl.release();wl=null}}catch{}}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(anim||mapping))keepAwake(true)});
+async function keepAwake(on){if(isNative){Nat.setKeepScreenOn({on:!!on}).catch(()=>{});return}try{if(on&&!wl&&navigator.wakeLock){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}else if(!on&&wl){await wl.release();wl=null}}catch{}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(anim||mapping)keepAwake(true);cells.forEach((_,i)=>paintCell(i));if(typeof kickPrev==='function')kickPrev();if(isNative&&!cCmd&&!userDisc&&natDevAddr)Nat.retryReconnect().catch(()=>{})}});
 function camMsg(t,err){const e=$('camMsg');e.textContent=t;e.style.color=err?'var(--err)':'';if(err)toast(t,1)}
 function prog(v){$('mapProg').value=v}
 function loadSideImages(){
@@ -1770,16 +1859,22 @@ $('dsS').innerHTML=DS.filter(d=>!d.anim&&!d.pixOnly).map(d=>`<button type="butto
 $('dsA').innerHTML=DS.filter(d=>d.anim&&!d.pixOnly).map(d=>`<button type="button" class="ds-pill" data-d="${d.id}" aria-pressed="false"><i class="ds-dot"></i>${d.n}</button>`).join('');
 
 /* ---------- Musica: Microfono Telefono (FFT) + Microfono Controller ---------- */
-let micStream=null,micCtx=null,micAna=null,micData=null,lastAudT=0;
+let micStream=null,micCtx=null,micAna=null,micData=null,lastAudT=0,natMicOn=false,natMic=null;
 const aud={level:0,bass:0,mid:0,high:0,peak:0,beat:0,beatCount:0,beatPhase:0,bands:Array(16).fill(0),bassAvg:.15,lastBeat:0};
 const BAND_RANGES=[[0,1],[1,2],[2,3],[3,5],[5,7],[7,10],[10,13],[13,17],[17,22],[22,28],[28,35],[35,44],[44,55],[55,68],[68,85],[85,105]];
 function sampleAudio(){
-  if(!micAna||!micData)return;
   const now=performance.now();if(now-lastAudT<14)return;lastAudT=now;
-  micAna.getByteFrequencyData(micData);
   const g=(+$('micSens').value||120)/100;
-  const avgRange=(a,b)=>{let s=0;for(let i=a;i<b;i++)s+=micData[i];return Math.min(1,(s/Math.max(1,b-a))/255*g)};
-  const rawB=avgRange(0,5),rawM=avgRange(5,23),rawH=avgRange(23,90);
+  let rawB=0,rawM=0,rawH=0;
+  if(natMicOn&&natMic){
+    rawB=Math.min(1,natMic.bass*g);rawM=Math.min(1,natMic.mid*g);rawH=Math.min(1,natMic.high*g);
+    for(let i=0;i<16;i++)aud.bands[i]=Math.min(1,(natMic.bands[i]||0)*g);
+  }else if(micAna&&micData){
+    micAna.getByteFrequencyData(micData);
+    const avgRange=(a,b)=>{let s=0;for(let i=a;i<b;i++)s+=micData[i];return Math.min(1,(s/Math.max(1,b-a))/255*g)};
+    rawB=avgRange(0,5);rawM=avgRange(5,23);rawH=avgRange(23,90);
+    for(let i=0;i<16;i++)aud.bands[i]=avgRange(BAND_RANGES[i][0],BAND_RANGES[i][1]);
+  }else return;
   const lvl=Math.min(1,rawB*.5+rawM*.35+rawH*.15);
   aud.bass=rawB;aud.mid=rawM;aud.high=rawH;aud.level=lvl;
   aud.peak=Math.max(lvl,aud.peak*.94);
@@ -1787,8 +1882,7 @@ function sampleAudio(){
   if(rawB>Math.max(.18,aud.bassAvg*1.42)&&now-aud.lastBeat>170){aud.beat=1;aud.beatCount++;aud.lastBeat=now}
   else aud.beat*=.86;
   aud.beatPhase+=.015+rawB*.08+aud.beat*.12;
-  for(let i=0;i<16;i++)aud.bands[i]=avgRange(BAND_RANGES[i][0],BAND_RANGES[i][1]);
-  if(view==='lights'&&lightTab==='music'){
+  if(!document.hidden&&view==='lights'&&lightTab==='music'){
     $('micVu').style.width=Math.round(lvl*100)+'%';
     $('micBarB').style.width=Math.round(rawB*100)+'%';
     $('micBarM').style.width=Math.round(rawM*100)+'%';
@@ -1808,6 +1902,7 @@ const MUSIC=[
 $('dsM').innerHTML=MUSIC.map(m=>`<button type="button" class="ds-pill" data-m="${m.id}" aria-pressed="false"><i class="ds-dot"></i>${m.n}</button>`).join('');
 $('ctlMicPills').innerHTML=[...Array(6)].map((_,i)=>`<button type="button" class="ds-pill" data-s="${i}" aria-pressed="false"><i class="ds-dot"></i>Mic ${i+1}</button>`).join('');
 function micOff(){
+  if(isNative&&natMicOn){natMicOn=false;natMic=null;Nat.stopMic().catch(()=>{})}
   if(micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null}
   if(micCtx){try{micCtx.close()}catch{}micCtx=null}
   micAna=null;micData=null;
@@ -1815,7 +1910,18 @@ function micOff(){
   if($('micVu')){$('micVu').style.width='0%';$('micBarB').style.width='0%';$('micBarM').style.width='0%';$('micBarH').style.width='0%'}
   if($('bMicPhone')){$('bMicPhone').textContent='▶ Attiva Microfono';$('bMicPhone').className='btn acc';$('micStat').textContent='Spento';$('micStat').className='badge'}
 }
+if(isNative){Nat.addListener('micData',ev=>{if(ev&&ev.error){log('Microfono Android: '+ev.error,'err');toast(ev.error,1);micOff();return}natMic=ev})}
 async function micOn(){
+  if(isNative){
+    if(natMicOn)return true;
+    try{
+      await Nat.startMic({text:'Musica · Microfono attivo'});
+      natMicOn=true;
+      $('bMicPhone').textContent='■ Ferma Microfono';$('bMicPhone').className='btn danger';
+      $('micStat').textContent='In ascolto (bg)';$('micStat').className='badge ok';
+      return true;
+    }catch(e){micOff();toast('Permesso microfono negato o non disponibile',1);return false}
+  }
   if(micStream)return true;
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('Microfono non disponibile in questo browser (serve HTTPS)',1);return false}
   try{
@@ -1837,7 +1943,7 @@ async function startMusic(m){
   cur=m;mode='music';markFx();markDs();
   if(!keepDraw){sent=[];drawing=false}
   anim={d:m,t0:performance.now(),mic:1};
-  markDs();syncQuickBri();kickPrev();if(!power)setPower(true);keepAwake(true);if(!looping)loop();
+  markDs();syncQuickBri();kickPrev();if(!power)setPower(true);keepAwake(true);syncBgService();if(!looping)loop();
 }
 function sendCtlMic(s){
   buzz();$('ctlMicStyle').value=String(s);remember();
@@ -1855,14 +1961,14 @@ function markDs(){
 }
 function frame(d,t,o){return geom().pts.map(p=>{const v=d.f(p,t,o);return v.c?v:{c:v,m:2}})}
 const kOf=(v,o)=>(v.c[0]|v.c[1]|v.c[2])?v.c.join(',')+','+v.m+','+o.bri:BLACK;
-function stopAnim(keepMic){const was=!!anim;anim=null;if(!keepMic&&micStream)micOff();if(was||cur){cur=null;markDs();kickPrev()}if(!mapping)keepAwake(false);quietAcks=mapping}
+function stopAnim(keepMic){const was=!!anim;anim=null;if(!keepMic&&(micStream||natMicOn))micOff();if(was||cur){cur=null;markDs();kickPrev()}if(!mapping)keepAwake(false);quietAcks=mapping;syncBgService()}
 function startDesign(d){
   if(d.anim&&$('chMode').value==='ctl')return startSaved(d);
   buzz();const keepDraw=drawing&&sent.length===cells.length;
   cur=d;mode='choreo';store.set('mode','choreo');markFx();
   if(!keepDraw){sent=[];drawing=false}
   anim={d,t0:performance.now()};
-  markDs();syncQuickBri();kickPrev();if(!power)setPower(true);if(d.anim)keepAwake(true);if(!looping)loop();
+  markDs();syncQuickBri();kickPrev();if(!power)setPower(true);if(d.anim)keepAwake(true);syncBgService();if(!looping)loop();
 }
 async function doodOne(i,v,o){const ack=waitAck(t=>t.startsWith('DOODOK'),160);await send(P.dood(i,v.m,v.m===2?100:60,capColor(v.c),o.bri),'',true);
   if(!await ack&&acks)return;sent[i]=kOf(v,o);cells[i]=v.c;paintCell(i);stats.leds++}
@@ -1948,11 +2054,13 @@ async function loop(){looping=true;quietAcks=true;stats={leds:0,t:performance.no
     }
     const now=performance.now();
     if(now-lastUi>800&&anim===a){
-      const fps=(sp.nf*1000/(now-lastUi)).toFixed(1);
-      updateStageHud(`${a.d.n} · ${fps} fps (${sp.mode})`+(sp.errs?` · ${sp.errs} err`:''));
+      if(!document.hidden){
+        const fps=(sp.nf*1000/(now-lastUi)).toFixed(1);
+        updateStageHud(`${a.d.n} · ${fps} fps (${sp.mode})`+(sp.errs?` · ${sp.errs} err`:''));
+      }
       lastUi=now;sp.nf=0;
     }
-  }}finally{looping=false;quietAcks=mapping;if(!anim&&!mapping)keepAwake(false)}}
+  }}finally{looping=false;quietAcks=mapping;if(!anim&&!mapping)keepAwake(false);syncBgService()}}
 
 async function saveCycle(d,o,N,dur,tag){const pk=[],tr=[];
   for(let i=0;i<N;i++){const runs=toRuns(frame(d,i*o.per/N,o),o);tr.push(runs.length);
@@ -1983,7 +2091,7 @@ function updateStageHud(txt){
   if(!power){$('stageStat').textContent='Striscia spenta';return}
   if(mode==='solid'){$('stageStat').textContent=$('style').value==='0'?'Tinta unita':'Stile '+(+$('style').value+1);return}
   if(mode==='fx'){$('stageStat').textContent='Effetto '+(FX.indexOf(fxId)+1)+' (controller)';return}
-  if(mode==='music'){$('stageStat').textContent=cur?cur.n+(micStream?' · Mic':''):'Musica';return}
+  if(mode==='music'){$('stageStat').textContent=cur?cur.n+((micStream||natMicOn)?' · Mic':''):'Musica';return}
   if(mode==='micctl'){$('stageStat').textContent='Mic controller · Mic '+(+$('ctlMicStyle').value+1);return}
   if(mode==='paint'){$('stageStat').textContent='Disegno manuale';return}
   $('stageStat').textContent=cur?cur.n:'Coreografia';
@@ -2090,7 +2198,7 @@ seg($('lightModeSeg'),{get value(){return lightTab},set value(v){lightTab=v}},()
 
 document.querySelectorAll('#dsS,#dsA').forEach(el=>el.onclick=e=>{const b=e.target.closest('button');if(b)startDesign(DS[+b.dataset.d])});
 $('dsM').onclick=e=>{const b=e.target.closest('button');if(!b)return;const m=MUSIC.find(x=>x.id===b.dataset.m);if(m)startMusic(m)};
-$('bMicPhone').onclick=()=>{buzz();if(micStream){stopAnim();mode='solid';markDs();kickPrev()}else{const m=MUSIC.find(x=>x.id===$('micStyle').value)||MUSIC[0];startMusic(m)}};
+$('bMicPhone').onclick=()=>{buzz();if(micStream||natMicOn){stopAnim();mode='solid';markDs();kickPrev()}else{const m=MUSIC.find(x=>x.id===$('micStyle').value)||MUSIC[0];startMusic(m)}};
 $('micSens').addEventListener('input',()=>{labels();remember()});
 $('ctlMicPills').onclick=e=>{const b=e.target.closest('button');if(b)sendCtlMic(+b.dataset.s)};
 $('ctlMicSens').addEventListener('input',()=>{labels();remember();if(mode==='micctl')sendCtlMic(+$('ctlMicStyle').value)});
@@ -2148,7 +2256,16 @@ function installNote(){const n=$('installNote');
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('bInstall').hidden=false;installNote()});
 addEventListener('appinstalled',()=>{deferred=null;$('bInstall').hidden=true;toast('App installata')});
 $('bInstall').onclick=async()=>{if(!deferred)return;deferred.prompt();const r=await deferred.userChoice;deferred=null;$('bInstall').hidden=true;installNote();if(r.outcome==='accepted')toast('Installazione avviata')};
-if('serviceWorker' in navigator&&!inFrame&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(!isNative&&'serviceWorker' in navigator&&!inFrame&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(isNative){
+  $('installCard').hidden=true;$('androidCard').hidden=false;
+  const refreshAndroidInfo=async()=>{try{const info=await Nat.getAppInfo();$('androidVer').textContent=info.webHash||'bundled';$('androidBat').textContent=info.ignoringBattery?'Senza restrizioni':'Ottimizzata'}catch{}};
+  refreshAndroidInfo();
+  Nat.addListener('webUpdate',ev=>{if(ev&&ev.updated){$('bApplyUpd').hidden=false;toast('Aggiornamento UI scaricato! Tocca «Riavvia e aggiorna» in Impostazioni.')}});
+  $('bCheckUpd').onclick=async()=>{buzz();toast('Controllo aggiornamenti su GitHub Pages…');try{const r=await Nat.checkWebUpdate();if(r.updated){$('bApplyUpd').hidden=false;toast('Nuova versione pronta: tocca «Riavvia e aggiorna».')}else toast(r.message||'Già aggiornata')}catch(e){toast('Errore controllo aggiornamenti',1)}};
+  $('bApplyUpd').onclick=()=>{buzz();Nat.applyWebUpdate().catch(e=>toast('Riavvia l\'app per applicare',1))};
+  $('bBatSet').onclick=()=>{buzz();Nat.openBatterySettings().catch(()=>{})};
+}
 $('cnt').addEventListener('change',()=>{remember();build();updateCompassUI();drawScanCanvas();kickPrev()});
 $('mixLim').addEventListener('input',()=>{labels();remember();sent=[];if(mode==='solid')sendSolid();else if(mode==='fx')sendFx();else if(savedMode()){clearTimeout(cycTimer);cycTimer=setTimeout(uploadCycle,800)}});
 $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText([...logEl.children].map(d=>d.textContent).reverse().join('\n'));toast('Registro copiato')}catch{toast('Copia non consentita qui',1)}};
